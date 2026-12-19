@@ -612,7 +612,23 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 })();
 </script>
 <script>
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+if ('serviceWorker' in navigator) {
+  // 새 버전이 올라오면 바로 적용: 새 서비스워커가 자리 잡는 순간 화면을 다시 불러옴 (입력 중이면 입력 화면 닫힐 때)
+  var hadSW = !!navigator.serviceWorker.controller, reloading = false;
+  var applyUpdate = function () {
+    if (reloading) return;
+    var busy = document.querySelector('#page.on');
+    if (busy) { setTimeout(applyUpdate, 1500); return; }
+    reloading = true; location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSW) applyUpdate(); hadSW = true; });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      // 홈 화면 앱은 껐다 켜도 새로 안 읽는 경우가 많아서, 다시 볼 때마다 새 버전 확인
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+    }).catch(function () {});
+  });
+}
 if (!KEY) { document.getElementById('daily').innerHTML = '<div class="empty">가계부 링크(…?k=…)로 열어 주세요</div>'; }
 </script>
 </body>
