@@ -1,5 +1,5 @@
 // 앱 화면 파일만 저장해 두고 바로 띄움 (데이터는 저장하지 않음). 새 버전은 뒤에서 받아 다음 실행에 반영.
-const CACHE = 'gagyebu-841589497b';
+const CACHE = 'gagyebu-33f0cfa804';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
