@@ -94,6 +94,14 @@
     border: 0; background: var(--exp); color: #fff; font-size: 32px; line-height: 1; box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 15; }
 
   /* 입력 화면 */
+  .tap { cursor: pointer; position: relative; padding-right: 18px; }
+  .tap::after { content: '›'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--sub); font-size: 20px; }
+  .tap:active { opacity: .6; }
+  #list { z-index: 25; }
+  #list .lbody { flex: 1; overflow-y: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .lsum { padding: 14px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .lsum b { font-size: 22px; display: block; margin-top: 2px; }
+  .lsec { padding: 14px 16px 6px; font-size: 13px; color: var(--sub); }
   .page { position: fixed; inset: 0; background: var(--bg); z-index: 30; display: none; flex-direction: column; }
   .page.on { display: flex; }
   .pagehead { display: flex; align-items: center; padding: 12px 8px; background: var(--head); border-bottom: 1px solid var(--line); padding-top: calc(12px + env(safe-area-inset-top)); }
@@ -155,6 +163,12 @@
 </main>
 
 <button class="fab" id="fab">＋</button>
+
+<!-- 통계·카드 항목을 눌렀을 때 내역 목록 -->
+<div class="page" id="list">
+  <div class="pagehead"><button id="lClose">닫기</button><b id="lTitle"></b><span style="width:52px"></span></div>
+  <div class="lbody" id="lBody"></div>
+</div>
 
 <!-- 입력/수정 화면 -->
 <div class="page" id="page">
@@ -325,6 +339,54 @@ function shiftMonth(n) {
   var p = st.month.split('-'); var d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
   st.month = d.getFullYear() + '-' + pad(d.getMonth() + 1); st.selDay = ''; render();
 }
+function addMonthsStr(s, n) {
+  var p = s.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1 + n, Number(p[2]));
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+/* 카드 결제분: 이용기간 안의 건, 할부는 해당 회차만 (서버 billFor_와 같은 규칙) */
+function billItems(card, start, end) {
+  var out = [], sum = 0;
+  ((st.all && st.all.items) || []).forEach(function (t) {
+    if (t.card !== card || isInc(t)) return;
+    var m = Number(t.months) || 1;
+    for (var k = 0; k < m; k++) {
+      if (t.date >= addMonthsStr(start, -k) && t.date <= addMonthsStr(end, -k)) {
+        var part = Math.round(t.amount / m), c = {}; for (var key in t) c[key] = t[key];
+        if (m > 1) { c.amount = part; c.memo = (k + 1) + '/' + m + '회차 (총 ' + won(t.amount) + ')' + (t.memo ? ' · ' + t.memo : ''); c.months = 1; }
+        out.push(c); sum += part; break;
+      }
+    }
+  });
+  return { list: out, sum: sum };
+}
+function blocks(items) {
+  var gb = groupByDay(items);
+  return gb.order.length ? gb.order.map(function (k) { return dayBlock(k, gb.g[k]); }).join('') : '<div class="empty">내역 없음</div>';
+}
+function openList(spec) { st.list = spec; renderList(); $('list').className = 'page on'; $('lBody').scrollTop = 0; }
+function closeList() { st.list = null; $('list').className = 'page'; }
+function renderList() {
+  var s = st.list; if (!s) return;
+  var d = st.data, mp = d.month.split('-'), ml = Number(mp[1]) + '월', html = '', title = '';
+  if (s.kind === 'cat' || s.kind === 'person') {
+    var items = d.items.filter(function (t) { return !isInc(t) && (s.kind === 'cat' ? t.category === s.v : t.person === s.v); });
+    var sum = items.reduce(function (a, t) { return a + t.amount; }, 0);
+    title = s.v;
+    html = '<div class="lsum"><span class="muted">' + ml + ' ' + esc(s.v) + ' 지출 · ' + items.length + '건</span><b class="num exp">' + won(sum) + '</b></div>' + blocks(items);
+  } else if (s.kind === 'card') {
+    var c = null; d.cards.forEach(function (x) { if (x.card === s.v) c = x; });
+    title = s.v;
+    if (c && c.periodStart) {
+      var b = billItems(c.card, c.periodStart, c.periodEnd), n = billItems(c.card, c.nextStart, c.nextEnd);
+      html = '<div class="lsum"><span class="muted">' + esc(c.payDate) + ' 결제 예정 · ' + esc(c.period) + ' 이용분 · ' + b.list.length + '건</span><b class="num exp">' + won(b.sum) + '</b></div>' + blocks(b.list) +
+        '<div class="lsec">다음 결제분 (' + esc(c.nextPayDate || '') + ' 결제) · 지금까지 ' + won(n.sum) + '</div>' + blocks(n.list);
+    } else {
+      var its = d.items.filter(function (t) { return t.card === s.v && !isInc(t); });
+      html = '<div class="lsum"><span class="muted">' + ml + ' 사용 · ' + its.length + '건 (결제일 미설정)</span><b class="num exp">' + won(its.reduce(function (a, t) { return a + t.amount; }, 0)) + '</b></div>' + blocks(its);
+    }
+  }
+  $('lTitle').textContent = title; $('lBody').innerHTML = html;
+}
 /* 화면에서 바로 계산 (서버 왕복 없이 월 이동) */
 function monthData() {
   var a = st.all || { items: [], cards: [], updated: '' };
@@ -338,7 +400,11 @@ function monthData() {
     d.byCategory[t.category] = (d.byCategory[t.category] || 0) + t.amount;
     byMethod[t.card] = (byMethod[t.card] || 0) + t.amount;
   });
-  d.cards = a.cards.map(function (c) { var r = {}; for (var k in c) r[k] = c[k]; r.monthUse = byMethod[c.card] || 0; return r; });
+  d.cards = a.cards.map(function (c) {
+    var r = {}; for (var k in c) r[k] = c[k]; r.monthUse = byMethod[c.card] || 0;
+    if (c.periodStart) { r.bill = billItems(c.card, c.periodStart, c.periodEnd).sum; r.nextBill = billItems(c.card, c.nextStart, c.nextEnd).sum; }
+    return r;
+  });
   return d;
 }
 function sortAll() { st.all.items.sort(function (x, y) { return (y.date + y.time) < (x.date + x.time) ? -1 : (y.date + y.time) > (x.date + x.time) ? 1 : 0; }); }
@@ -390,21 +456,22 @@ function render() {
   var cats = Object.keys(d.byCategory).sort(function (a, b) { return d.byCategory[b] - d.byCategory[a]; });
   $('byCat').innerHTML = cats.map(function (c) {
     var v = d.byCategory[c], pct = d.total ? Math.round(v / d.total * 100) : 0;
-    return '<div class="stat"><div class="row"><span>' + esc(c) + ' <span class="muted">' + pct + '%</span></span><b class="num">' + won(v) + '</b></div><div class="bar"><i style="width:' + Math.max(1, pct) + '%"></i></div></div>';
+    return '<div class="stat tap" data-cat="' + esc(c) + '"><div class="row"><span>' + esc(c) + ' <span class="muted">' + pct + '%</span></span><b class="num">' + won(v) + '</b></div><div class="bar"><i style="width:' + Math.max(1, pct) + '%"></i></div></div>';
   }).join('') || '<div class="empty">데이터 없음</div>';
   $('byPerson').innerHTML = CONF.people.map(function (n) {
     var v = d.byPerson[n] || 0, pct = d.total ? Math.round(v / d.total * 100) : 0;
-    return '<div class="stat"><div class="row"><span>' + esc(n) + ' <span class="muted">' + pct + '%</span></span><b class="num">' + won(v) + '</b></div><div class="bar"><i style="width:' + Math.max(1, pct) + '%"></i></div></div>';
+    return '<div class="stat tap" data-person="' + esc(n) + '"><div class="row"><span>' + esc(n) + ' <span class="muted">' + pct + '%</span></span><b class="num">' + won(v) + '</b></div><div class="bar"><i style="width:' + Math.max(1, pct) + '%"></i></div></div>';
   }).join('');
 
   // 카드
   $('bills').innerHTML = d.cards.map(function (c) {
-    if (!c.payDay) return '<div class="stat"><div class="row"><span><b>' + esc(c.card) + '</b> <span class="muted">' + esc(c.owner) + '</span></span><b class="num">' + won(c.monthUse) + '</b></div>' +
+    if (!c.payDay) return '<div class="stat tap" data-card="' + esc(c.card) + '"><div class="row"><span><b>' + esc(c.card) + '</b> <span class="muted">' + esc(c.owner) + '</span></span><b class="num">' + won(c.monthUse) + '</b></div>' +
       '<div class="muted">결제일 미설정 · 이 달 사용액 (시트 \'카드설정\'에서 결제일 입력)</div></div>';
-    return '<div class="stat"><div class="row"><span><b>' + esc(c.card) + '</b> <span class="muted">' + esc(c.owner) + '</span><span class="dday' + (c.dday <= 3 ? ' soon' : '') + '">' + (c.dday === 0 ? '오늘' : 'D-' + c.dday) + '</span></span>' +
+    return '<div class="stat tap" data-card="' + esc(c.card) + '"><div class="row"><span><b>' + esc(c.card) + '</b> <span class="muted">' + esc(c.owner) + '</span><span class="dday' + (c.dday <= 3 ? ' soon' : '') + '">' + (c.dday === 0 ? '오늘' : 'D-' + c.dday) + '</span></span>' +
       '<b class="num">' + won(c.bill) + '</b></div><div class="muted">' + esc(c.payDate) + ' 결제 예정 · 이용기간 ' + esc(c.period) + (c.periodKnown ? '' : ' (추정)') + '<br>다음 달 결제분 지금까지 ' + won(c.nextBill) + '</div></div>';
   }).join('');
   $('updated').textContent = d.updated + ' 기준 · 카드 알림 기반 추정치예요';
+  renderList();
 }
 
 function showTab(tab) {
@@ -443,7 +510,7 @@ function openNew(date) {
   setTimeout(function () { $('fAmount').focus(); }, 150);
 }
 function openEdit(id) {
-  var t = null; st.data.items.concat(st.data.recent).forEach(function (x) { if (x.id === id) t = x; });
+  var t = null; ((st.all && st.all.items) || []).forEach(function (x) { if (x.id === id) t = x; });
   if (!t) return;
   var auto = t.type === '승인' || t.type === '취소';
   f.edit = t; f.kind = isInc(t) ? '수입' : '지출'; f.cat = t.category; f.card = t.card; f.person = t.person;
@@ -494,6 +561,7 @@ $('pSave').onclick = function () { save(false); };
 $('pSave2').onclick = function () { if (f.edit) $('pUpdate').onclick(); else save(false); };
 $('pMore').onclick = function () { save(true); };
 $('pClose').onclick = closePage;
+$('lClose').onclick = closeList;
 $('pUpdate').onclick = function () {
   var t = f.edit; if (!t) return; var p = payload();
   var manual = !(t.type === '승인' || t.type === '취소');
@@ -519,7 +587,12 @@ $('next').onclick = function () { shiftMonth(1); };
 $('tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) showTab(b.getAttribute('data-tab')); };
 document.addEventListener('click', function (e) {
   var tx = e.target.closest('.tx'); if (tx) { openEdit(tx.getAttribute('data-id')); return; }
-  var cell = e.target.closest('.cell'); if (cell) { st.selDay = cell.getAttribute('data-day'); render(); }
+  var cell = e.target.closest('.cell'); if (cell) { st.selDay = cell.getAttribute('data-day'); render(); return; }
+  var tp = e.target.closest('.tap'); if (tp) {
+    if (tp.hasAttribute('data-cat')) openList({ kind: 'cat', v: tp.getAttribute('data-cat') });
+    else if (tp.hasAttribute('data-person')) openList({ kind: 'person', v: tp.getAttribute('data-person') });
+    else if (tp.hasAttribute('data-card')) openList({ kind: 'card', v: tp.getAttribute('data-card') });
+  }
 });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && $('page').className.indexOf('on') < 0) load(); });
 
