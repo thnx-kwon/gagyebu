@@ -194,7 +194,8 @@
 <div class="toast" id="toast"></div>
 
 <script>
-var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
+var BUILD = '510db69807';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -613,19 +614,27 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 </script>
 <script>
 if ('serviceWorker' in navigator) {
-  // 새 버전이 올라오면 바로 적용: 새 서비스워커가 자리 잡는 순간 화면을 다시 불러옴 (입력 중이면 입력 화면 닫힐 때)
-  var hadSW = !!navigator.serviceWorker.controller, reloading = false;
+  // 새 버전 자동 적용: 열 때·돌아올 때 version.json을 확인 → 다르면 새 서비스워커 설치 → 설치되면 화면 다시 불러옴
+  // (입력 화면이 열려 있으면 닫힐 때까지 기다림)
+  var hadSW = !!navigator.serviceWorker.controller, reloading = false, swReg = null;
   var applyUpdate = function () {
     if (reloading) return;
-    var busy = document.querySelector('#page.on');
-    if (busy) { setTimeout(applyUpdate, 1500); return; }
+    if (document.querySelector('#page.on')) { setTimeout(applyUpdate, 1500); return; }
     reloading = true; location.reload();
   };
   navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSW) applyUpdate(); hadSW = true; });
+  var checkUpdate = function () {
+    if (!swReg || navigator.onLine === false) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
+      if (!v || !v.build || v.build === BUILD) return;
+      try { if (sessionStorage.getItem('gb_upd') === v.build + ':' + BUILD) return; sessionStorage.setItem('gb_upd', v.build + ':' + BUILD); } catch (e) {}
+      swReg.update().catch(function () {});
+    }).catch(function () {});
+  };
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js').then(function (reg) {
-      // 홈 화면 앱은 껐다 켜도 새로 안 읽는 경우가 많아서, 다시 볼 때마다 새 버전 확인
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+      swReg = reg; checkUpdate();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
     }).catch(function () {});
   });
 }
