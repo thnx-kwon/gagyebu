@@ -195,7 +195,7 @@
 
 <script>
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = '510db69807';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = '52dc5cf909';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -364,8 +364,18 @@ function blocks(items) {
   var gb = groupByDay(items);
   return gb.order.length ? gb.order.map(function (k) { return dayBlock(k, gb.g[k]); }).join('') : '<div class="empty">내역 없음</div>';
 }
-function openList(spec) { st.list = spec; renderList(); $('list').className = 'page on'; $('lBody').scrollTop = 0; }
-function closeList() { st.list = null; $('list').className = 'page'; }
+/* 안드로이드 뒤로가기: 열린 화면(입력 → 목록 → 탭) 순서로 닫고, 첫 화면에서만 앱을 나감 */
+function isOn(id) { return $(id).className.indexOf('on') >= 0; }
+function pushNav(name) { try { history.pushState({ gb: name }, ''); } catch (e) {} }
+function navTop() { return history.state && history.state.gb; }
+window.addEventListener('popstate', function () {
+  if (isOn('page')) { closePageRaw(); return; }
+  if (isOn('list')) { closeListRaw(); return; }
+  if (st.tab !== 'daily') showTab('daily');
+});
+function openList(spec) { st.list = spec; renderList(); if (!isOn('list')) pushNav('list'); $('list').className = 'page on'; $('lBody').scrollTop = 0; }
+function closeListRaw() { st.list = null; $('list').className = 'page'; }
+function closeList() { if (navTop() === 'list') history.back(); else closeListRaw(); }
 function renderList() {
   var s = st.list; if (!s) return;
   var d = st.data, mp = d.month.split('-'), ml = Number(mp[1]) + '월', html = '', title = '';
@@ -507,7 +517,7 @@ function openNew(date) {
   ['rDate', 'rAmt', 'rCard'].forEach(function (id) { $(id).className = 'fr'; });
   document.querySelector('.kind').style.display = ''; $('autoNote').style.display = 'none';
   $('actNew').style.display = ''; $('actEdit').style.display = 'none';
-  refreshForm(); $('page').className = 'page on';
+  refreshForm(); if (!isOn('page')) pushNav('page'); $('page').className = 'page on';
   setTimeout(function () { $('fAmount').focus(); }, 150);
 }
 function openEdit(id) {
@@ -521,9 +531,10 @@ function openEdit(id) {
   document.querySelector('.kind').style.display = auto ? 'none' : ''; $('autoNote').style.display = auto ? '' : 'none';
   $('pDel').textContent = auto ? '가계부에서 빼기' : '삭제';
   $('actNew').style.display = 'none'; $('actEdit').style.display = '';
-  refreshForm(); $('page').className = 'page on';
+  refreshForm(); if (!isOn('page')) pushNav('page'); $('page').className = 'page on';
 }
-function closePage() { $('page').className = 'page'; Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; }); }
+function closePage() { if (navTop() === 'page') history.back(); else closePageRaw(); }
+function closePageRaw() { $('page').className = 'page'; Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; }); }
 
 function payload() {
   return { kind: f.kind, amount: $('fAmount').value.replace(/[^\d]/g, ''), date: $('fDate').value, category: f.cat, card: f.card || '현금',
@@ -585,7 +596,13 @@ $('pDel').onclick = function () {
 $('fab').onclick = function () { if (!CONF) { toast('불러오는 중이에요'); return; } openNew(st.tab === 'calendar' && st.selDay ? st.selDay : today()); };
 $('prev').onclick = function () { shiftMonth(-1); };
 $('next').onclick = function () { shiftMonth(1); };
-$('tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) showTab(b.getAttribute('data-tab')); };
+$('tabs').onclick = function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var t = b.getAttribute('data-tab');
+  if (t === 'daily') { if (navTop() === 'tab') history.back(); else showTab('daily'); return; }
+  if (navTop() !== 'tab') pushNav('tab');
+  showTab(t);
+};
 document.addEventListener('click', function (e) {
   var tx = e.target.closest('.tx'); if (tx) { openEdit(tx.getAttribute('data-id')); return; }
   var cell = e.target.closest('.cell'); if (cell) { st.selDay = cell.getAttribute('data-day'); render(); return; }
