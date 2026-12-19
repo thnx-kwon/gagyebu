@@ -38,6 +38,9 @@
   .tabs { display: flex; }
   .tabs button { flex: 1; border: 0; background: none; color: var(--sub); padding: 10px 0 9px; font-size: 15px; border-bottom: 2px solid transparent; }
   .tabs button.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+  .net { display: none; text-align: center; font-size: 12px; padding: 5px; background: #fff4e5; color: #8a5300; }
+  .net.on { display: block; }
+  @media (prefers-color-scheme: dark) { .net { background: #3a2a10; color: #ffcf8a; } }
   .sum { display: flex; padding: 9px 4px; background: var(--card); border-bottom: 1px solid var(--line); }
   .sum div { flex: 1; text-align: center; }
   .sum span { display: block; font-size: 12px; color: var(--sub); margin-bottom: 2px; }
@@ -133,6 +136,7 @@
     <button data-tab="stats">통계</button>
     <button data-tab="cards">카드</button>
   </div>
+  <div class="net" id="net"></div>
   <div class="sum">
     <div><span>수입</span><b class="inc num" id="sInc">0</b></div>
     <div><span>지출</span><b class="exp num" id="sExp">0</b></div>
@@ -205,9 +209,23 @@ function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + p
 function today() { return ymd(new Date()); }
 function toast(m) { var t = $('toast'); t.textContent = m; t.className = 'toast on'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.className = 'toast'; }, 1700); }
 function isInc(t) { return t.type === '수입'; }
+function online() { return navigator.onLine !== false; }
+function showNet(off) {
+  var el = $('net'); if (!el) return;
+  el.textContent = off ? '오프라인 · ' + ((st.all && st.all.updated) ? st.all.updated + ' 기준 내용이에요' : '저장된 내용이 없어요') + ' (입력은 연결 후에)' : '';
+  el.className = off ? 'net on' : 'net';
+}
+function needNet() { if (online()) return false; toast('인터넷 연결 후 다시 해 주세요'); return true; }
+window.addEventListener('offline', function () { showNet(true); });
+window.addEventListener('online', function () { showNet(false); load(); });
 
 function call(action, payload, cb, onErr) {
-  var fail = function (e) { $('main').className = ''; if (onErr) onErr(e); else toast('오류: ' + (e && e.message ? e.message : e)); };
+  var fail = function (e) {
+    $('main').className = '';
+    if (onErr) return onErr(e);
+    if (STATIC && e && e.name === 'TypeError') return showNet(true);   // 네트워크 끊김
+    toast('오류: ' + (e && e.message ? e.message : e));
+  };
   if (!STATIC) {
     google.script.run.withSuccessHandler(cb).withFailureHandler(fail).api(KEY, action, payload);
   } else if (action === 'all') {
@@ -227,10 +245,11 @@ function write(action, payload) {
     function (e) { st.pending--; toast('저장 실패: ' + (e && e.message ? e.message : e)); load(); });
 }
 function load() {
+  if (!online()) { showNet(true); return; }
   if (!st.all) $('main').className = 'loading';
   call('all', {}, function (d) {
     if (st.pending > 0) return;   // 저장 중이면 저장 끝난 뒤 다시 불러옴
-    setConf(d.conf); st.all = d; $('main').className = '';
+    setConf(d.conf); st.all = d; $('main').className = ''; showNet(false);
     try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {}
     render();
   });
@@ -379,6 +398,7 @@ function save(keepOpen) {
   var p = payload();
   if (!p.amount) { toast('금액을 입력하세요'); return; }
   if (!f.cat) { toast('분류를 골라주세요'); $('pkCat').className = 'picker on'; return; }
+  if (needNet()) return;
   if (st.all) {
     st.all.items.unshift({ id: 'tmp' + Date.now(), date: p.date, time: '12:00', person: p.person, card: p.card, type: p.kind === '수입' ? '수입' : '수동',
       amount: Number(p.amount), merchant: p.merchant || '(내용 없음)', category: p.category, months: Number(p.months) || 1, memo: p.memo });
@@ -408,6 +428,7 @@ $('pSave2').onclick = function () { if (f.edit) $('pUpdate').onclick(); else sav
 $('pMore').onclick = function () { save(true); };
 $('pClose').onclick = closePage;
 $('pUpdate').onclick = function () {
+  if (needNet()) return;
   var t = f.edit; if (!t) return; var p = payload();
   var manual = !(t.type === '승인' || t.type === '취소');
   st.all.items.forEach(function (x) {
@@ -420,6 +441,7 @@ $('pUpdate').onclick = function () {
 };
 $('pDel').onclick = function () {
   var t = f.edit; if (!t) return;
+  if (needNet()) return;
   if (!confirm(this.textContent + ' 할까요?')) return;
   st.all.items = st.all.items.filter(function (x) { return x.id !== t.id; });
   closePage(); toast('처리했어요'); render();
@@ -447,7 +469,8 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
     try { var c = localStorage.getItem(CACHE); if (c) { var cd = JSON.parse(c); if (cd && cd.conf) { setConf(cd.conf); st.all = cd; render(); } } } catch (e) {}
     load();
   }
-  setInterval(function () { if (!document.hidden && $('page').className.indexOf('on') < 0 && !st.pending) load(); }, REFRESH_MS);
+  if (!online()) showNet(true);
+  setInterval(function () { if (online() && !document.hidden && $('page').className.indexOf('on') < 0 && !st.pending) load(); }, REFRESH_MS);
 })();
 </script>
 <script>
