@@ -210,7 +210,7 @@
 
 <script>
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = '32334c8069';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = '37b50b825a';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -376,8 +376,8 @@ function call(action, payload, cb, onErr) {
   if (!STATIC) {
     google.script.run.withSuccessHandler(cb).withFailureHandler(fail).api(KEY, action, payload);
   } else if (action === 'all') {
-    fetch(API + '?key=' + encodeURIComponent(KEY) + '&action=all').then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.items) cb(d); else fail(new Error('권한 없음 — 링크를 다시 열어 주세요')); }, fail);
+    fetch(API + '?key=' + encodeURIComponent(KEY) + '&action=all' + (payload && payload.rev ? '&rev=' + encodeURIComponent(payload.rev) : '')).then(function (r) { return r.json(); })
+      .then(function (d) { if (d && (d.items || d.same)) cb(d); else fail(new Error('권한 없음 — 링크를 다시 열어 주세요')); }, fail);
   } else {
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: KEY, action: action, payload: payload }) })
       .then(function (r) { return r.json(); })
@@ -390,8 +390,9 @@ function load() {
   if (!online()) { showNet(true); return; }
   if (!st.all) $('main').className = 'loading';
   var seq = sentSeq;
-  call('all', {}, function (d) {
+  call('all', { rev: st.all && st.all.rev }, function (d) {
     if (seq !== sentSeq) return;   // 불러오는 사이에 올라간 게 있음 → 뒤따르는 새 불러오기를 씀
+    if (d.same) { $('main').className = ''; showNet(false); if (outbox().length) flush(); return; }   // 바뀐 것 없음
     setConf(d.conf); $('main').className = ''; showNet(false);
     try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {}
     st.all = applyOutbox(d);
