@@ -95,10 +95,10 @@
 
   /* 입력 화면 */
   /* 누르면 살짝 눌렸다 돌아오는 효과 (JS가 .press를 붙임: 스크롤할 땐 안 붙음) */
-  .tx, .crow, .stat.tap, .cell, button { transition: transform .28s cubic-bezier(.3,1.7,.5,1), background-color .2s; }
-  .press { transform: scale(.965); transition-duration: .07s; }
+  .tx, .crow, .stat.tap, .cell, button { transition: transform .16s ease-out, background-color .16s; }   /* 튕김 없음: 화면 전환과 겹치면 어지러움 */
+  .press { transform: scale(.985); transition-duration: .07s; }
   .tx.press, .crow.press, .stat.tap.press, .cell.press { background-color: var(--soft); border-radius: 10px; }
-  .cell.press, .fab.press { transform: scale(.92); }
+  .cell.press, .fab.press, .actions .press, .picker .press { transform: scale(.95); }
   @media (prefers-reduced-motion: reduce) { .tx, .crow, .stat.tap, .cell, button { transition: none; } .press, .cell.press, .fab.press { transform: none; } }
   .pie { display: block; width: 100%; max-width: 420px; margin: 0 auto; }
   .pie text { font-size: 12px; fill: var(--ink); }
@@ -124,18 +124,15 @@
   .lsec { padding: 14px 16px 6px; font-size: 13px; color: var(--sub); }
   .page { position: fixed; inset: 0; background: var(--bg); z-index: 30; display: none; flex-direction: column; }
   .page.on { display: flex; }
-  /* 화면 넘어가는 효과: 내역·수정은 오른쪽에서, 새 입력(.up)은 아래에서 살짝 들어오고, 닫으면 되돌아감 */
-  .page.on { animation: pgIn .24s cubic-bezier(.2,.8,.2,1); }
-  .page.up.on { animation-name: pgUp; }
-  .page.leaving { display: flex; pointer-events: none; animation: pgOut .16s ease-in forwards; }
-  .page.up.leaving { animation-name: pgDown; }
-  @keyframes pgIn { from { opacity: 0; transform: translateX(28px); } }
-  @keyframes pgOut { to { opacity: 0; transform: translateX(28px); } }
-  @keyframes pgUp { from { opacity: 0; transform: translateY(36px); } }
-  @keyframes pgDown { to { opacity: 0; transform: translateY(36px); } }
+  /* 화면 넘어가는 효과: 바탕은 바로 덮어서 앞뒤 글자가 겹쳐 보이지 않게 하고, 내용만 짧게 나타남.
+     닫기·뒤로가기는 효과 없이 바로 (움직임이 많으면 어지러움) */
+  .page.on > * { animation: fadeIn .14s ease-out; }
+  .page.on > .lbody, .page.on > .form { animation-name: riseIn; }
+  @keyframes fadeIn { from { opacity: .25; } }
+  @keyframes riseIn { from { opacity: .25; transform: translateY(6px); } }
   body { overflow-x: clip; }
   main { min-height: 75vh; touch-action: pan-y pinch-zoom; }   /* 좌우 밀기는 탭 이동에 씀 */
-  @media (prefers-reduced-motion: reduce) { .page.on, .page.leaving { animation-duration: .01s; } }
+  @media (prefers-reduced-motion: reduce) { .page.on > * { animation: none; } }
   .pagehead { display: flex; align-items: center; padding: 12px 8px; background: var(--head); border-bottom: 1px solid var(--line); padding-top: calc(12px + env(safe-area-inset-top)); }
   .pagehead button { border: 0; background: none; font-size: 16px; color: var(--accent); padding: 4px 10px; }
   .pagehead b { flex: 1; text-align: center; font-size: 17px; }
@@ -235,7 +232,7 @@
 
 <script>
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = '60010ba81d';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = 'cf0cf89231';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -476,7 +473,7 @@ function load() {
 }
 function shiftMonth(n) {
   var p = st.month.split('-'); var d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
-  st.month = d.getFullYear() + '-' + pad(d.getMonth() + 1); st.selDay = ''; render(); slide('main', n);
+  st.month = d.getFullYear() + '-' + pad(d.getMonth() + 1); st.selDay = ''; render(); fade('main');
 }
 function addMonthsStr(s, n) {
   var p = s.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1 + n, Number(p[2]));
@@ -506,29 +503,22 @@ function blocks(items) {
 function isOn(id) { return $(id).className.indexOf('on') >= 0; }
 function pushNav(name) { try { history.pushState({ gb: name }, ''); } catch (e) {} }
 function navTop() { return history.state && history.state.gb; }
-window.addEventListener('popstate', function (e) {
-  if (isOn('page')) { closePageRaw(e.hasUAVisualTransition); return; }
-  if (isOn('list')) { closeListRaw(e.hasUAVisualTransition); return; }   // 아이폰 밀어서 뒤로가기는 폰이 직접 움직여 줌
-  if (st.tab !== 'daily') showTab('daily', e.hasUAVisualTransition);
+window.addEventListener('popstate', function () {
+  if (isOn('page')) { closePageRaw(); return; }
+  if (isOn('list')) { closeListRaw(); return; }
+  if (st.tab !== 'daily') showTab('daily', true);
 });
-/* 화면 열고 닫기 + 넘어가는 효과 */
-var leaveT = {};
-function showPage(id, up) { clearTimeout(leaveT[id]); $(id).className = 'page' + (up ? ' up' : '') + ' on'; }
-function hidePage(id, instant) {
-  clearTimeout(leaveT[id]); if (!isOn(id)) return;
-  var up = $(id).className.indexOf('up') >= 0;
-  if (instant) { $(id).className = 'page'; return; }
-  $(id).className = 'page' + (up ? ' up' : '') + ' leaving';
-  leaveT[id] = setTimeout(function () { $(id).className = 'page'; }, 170);
-}
-/* 탭·달 이동: 가는 방향에서 살짝 밀려 들어옴 (사용자가 눌렀을 때만, 자동 새로고침 땐 안 움직임) */
-function slide(id, dir) {
+/* 화면 열고 닫기. 닫을 땐 바로 사라짐 */
+function showPage(id) { $(id).className = 'page on'; }
+function hidePage(id) { $(id).className = 'page'; }
+/* 탭·달 이동: 제자리에서 짧게 나타나기만 함 (자동 새로고침·뒤로가기 땐 없음) */
+function fade(id) {
   var el = $(id);
-  if (!dir || !el.animate || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-  el.animate([{ opacity: 0.2, transform: 'translateX(' + (dir > 0 ? 18 : -18) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  if (!el.animate || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 130, easing: 'ease-out' });
 }
 function openList(spec) { st.list = spec; renderList(); if (!isOn('list')) pushNav('list'); showPage('list'); $('lBody').scrollTop = 0; }
-function closeListRaw(instant) { st.list = null; hidePage('list', instant); }
+function closeListRaw() { st.list = null; hidePage('list'); }
 function closeList() { if (navTop() === 'list') history.back(); else closeListRaw(); }
 function renderList() {
   var s = st.list; if (!s) return;
@@ -655,12 +645,12 @@ function render() {
 
 var TABS = ['daily', 'calendar', 'stats', 'cards'];
 function showTab(tab, instant) {
-  var dir = TABS.indexOf(tab) - TABS.indexOf(st.tab);
+  var changed = tab !== st.tab;
   st.tab = tab;
   TABS.forEach(function (s) { $(s).className = s === tab ? 'on' : ''; });
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.className = b.getAttribute('data-tab') === tab ? 'on' : ''; });
   window.scrollTo(0, 0);
-  if (!instant) slide('main', dir);
+  if (!instant && changed) fade('main');
 }
 
 /* ---------- 입력 화면 ---------- */
@@ -688,7 +678,7 @@ function openNew(date) {
   ['rDate', 'rAmt', 'rCard'].forEach(function (id) { $(id).className = 'fr'; });
   document.querySelector('.kind').style.display = ''; $('autoNote').style.display = 'none';
   $('actNew').style.display = ''; $('actEdit').style.display = 'none';
-  refreshForm(); if (!isOn('page')) pushNav('page'); showPage('page', true);
+  refreshForm(); if (!isOn('page')) pushNav('page'); showPage('page');
   setTimeout(function () { $('fAmount').focus(); }, 150);
 }
 function openEdit(id) {
@@ -705,7 +695,7 @@ function openEdit(id) {
   refreshForm(); if (!isOn('page')) pushNav('page'); showPage('page');
 }
 function closePage() { if (navTop() === 'page') history.back(); else closePageRaw(); }
-function closePageRaw(instant) { hidePage('page', instant); Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; }); }
+function closePageRaw() { hidePage('page'); Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; }); }
 
 function payload() {
   return { kind: f.kind, amount: $('fAmount').value.replace(/[^\d]/g, ''), date: $('fDate').value, category: f.cat, card: f.card || '현금',
@@ -803,8 +793,8 @@ function goTab(t) {
       mode = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : ''; if (!mode) return;
     }
     var end = !TABS[TABS.indexOf(st.tab) + (dx < 0 ? 1 : -1)];   // 더 갈 탭이 없으면 뻑뻑하게
-    m.style.transform = 'translateX(' + (dx * (end ? 0.08 : 0.35)).toFixed(1) + 'px)';
-    m.style.opacity = end ? '' : Math.max(0.5, 1 - Math.abs(dx) / 500).toFixed(2);
+    m.style.transform = 'translateX(' + (dx * (end ? 0.05 : 0.18)).toFixed(1) + 'px)';
+    m.style.opacity = end ? '' : Math.max(0.75, 1 - Math.abs(dx) / 700).toFixed(2);
   }, { passive: true });
   m.addEventListener('touchend', function () {
     if (mode !== 'x') { mode = ''; return; }
@@ -818,8 +808,7 @@ document.addEventListener('click', function (e) {
   var tx = e.target.closest('.tx'); if (tx) { openEdit(tx.getAttribute('data-id')); return; }
   var cell = e.target.closest('.cell'); if (cell) { st.selDay = cell.getAttribute('data-day'); render(); return; }
   var lm = e.target.closest('#lBody [data-lm]'); if (lm && st.list) {
-    var was = st.list.month || st.month; st.list.month = lm.getAttribute('data-lm'); renderList();
-    slide('lBody', st.list.month > was ? 1 : st.list.month < was ? -1 : 0); return;
+    st.list.month = lm.getAttribute('data-lm'); renderList(); return;
   }
   var tp = e.target.closest('.tap'); if (tp) {
     if (tp.hasAttribute('data-etc')) openList({ kind: 'cat', v: '그 외 ' + st.etc.length + '개', cats: st.etc.slice() });
