@@ -167,6 +167,11 @@
   .verse p { margin: 0 auto; max-width: 19em; font-size: 19px; line-height: 1.75; word-break: keep-all; color: var(--ink); text-wrap: balance; }
   .verse cite { display: block; margin-top: 16px; font-size: 14px; font-style: normal; color: var(--sub); }
   .verse small { display: block; margin-top: 44px; font-size: 13px; color: var(--sub); animation: vWait 1.6s ease-in-out infinite alternate; }
+  /* 내역이 뜬 뒤에도 읽을 수 있게 남는 작은 구절 카드 (✕로 닫음) */
+  .vcard { position: relative; background: var(--card); margin: 8px 0; padding: 16px 44px 14px; text-align: center; }
+  .vcard p { margin: 0; font-size: 15px; line-height: 1.6; word-break: keep-all; color: var(--ink); text-wrap: balance; }
+  .vcard cite { display: block; margin-top: 6px; font-size: 12px; font-style: normal; color: var(--sub); }
+  .vcard button { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; background: none; color: var(--sub); font-size: 15px; }
   @keyframes vIn { from { opacity: 0; transform: translateY(6px); } }
   @keyframes vWait { from { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { .verse, .verse small { animation: none; } }
@@ -232,7 +237,7 @@
 
 <script>
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = 'cf0cf89231';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = '462f9a70a8';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -446,15 +451,20 @@ var VERSES = [
   ['모든 것을 참으며, 모든 것을 믿으며, 모든 것을 바라며, 모든 것을 견디느니라', '고린도전서 13:7']
 ];
 var verseT = 0;
+/* 기다릴 때마다 차례로 다른 구절 */
+function pickVerse() {
+  var i = Math.floor(Math.random() * VERSES.length);
+  try { var last = localStorage.getItem('gb_verse'); if (last !== null) i = (Number(last) + 1) % VERSES.length; localStorage.setItem('gb_verse', i); } catch (e) {}
+  st.verse = VERSES[i] || VERSES[0];
+}
+function verseText() { return '<p>' + esc(st.verse[0]) + '</p><cite>' + esc(st.verse[1]) + '</cite>'; }
 function waitVerse() {
   if (st.all || verseT) return;
   verseT = setTimeout(function () {
     if (st.all) return;
-    var i = Math.floor(Math.random() * VERSES.length);
-    try { var last = localStorage.getItem('gb_verse'); if (last !== null) i = (Number(last) + 1) % VERSES.length; localStorage.setItem('gb_verse', i); } catch (e) {}
-    var v = VERSES[i] || VERSES[0];
+    pickVerse();   // 기다리며 읽던 구절은 내역이 떠도 맨 위에 남김
     $('main').className = '';
-    $('daily').innerHTML = '<div class="verse"><p>' + esc(v[0]) + '</p><cite>' + esc(v[1]) + '</cite><small>내역 불러오는 중…</small></div>';
+    $('daily').innerHTML = '<div class="verse">' + verseText() + '<small>내역 불러오는 중…</small></div>';
   }, 500);
 }
 function load() {
@@ -601,7 +611,7 @@ function render() {
   $('sNet').textContent = won((d.income || 0) - d.total);
 
   var gb = groupByDay(d.items);
-  $('daily').innerHTML = gb.order.length ? gb.order.map(function (k) { return dayBlock(k, gb.g[k]); }).join('') : '<div class="empty">이 달 내역이 없어요<br>오른쪽 아래 ＋로 입력해 보세요</div>';
+  $('daily').innerHTML = (st.verse ? '<div class="vcard">' + verseText() + '<button type="button" data-vx="1" aria-label="구절 닫기">✕</button></div>' : '') + (gb.order.length ? gb.order.map(function (k) { return dayBlock(k, gb.g[k]); }).join('') : '<div class="empty">이 달 내역이 없어요<br>오른쪽 아래 ＋로 입력해 보세요</div>');
 
   // 달력
   var y = Number(p[0]), m = Number(p[1]) - 1;
@@ -805,6 +815,7 @@ function goTab(t) {
   m.addEventListener('touchcancel', function () { reset(true); }, { passive: true });
 })();
 document.addEventListener('click', function (e) {
+  if (e.target.closest('[data-vx]')) { st.verse = null; render(); return; }
   var tx = e.target.closest('.tx'); if (tx) { openEdit(tx.getAttribute('data-id')); return; }
   var cell = e.target.closest('.cell'); if (cell) { st.selDay = cell.getAttribute('data-day'); render(); return; }
   var lm = e.target.closest('#lBody [data-lm]'); if (lm && st.list) {
