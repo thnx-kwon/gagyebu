@@ -94,6 +94,12 @@
     border: 0; background: var(--exp); color: #fff; font-size: 32px; line-height: 1; box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 15; }
 
   /* 입력 화면 */
+  /* 누르면 살짝 눌렸다 돌아오는 효과 (JS가 .press를 붙임: 스크롤할 땐 안 붙음) */
+  .tx, .crow, .stat.tap, .cell, button { transition: transform .28s cubic-bezier(.3,1.7,.5,1), background-color .2s; }
+  .press { transform: scale(.965); transition-duration: .07s; }
+  .tx.press, .crow.press, .stat.tap.press, .cell.press { background-color: var(--soft); border-radius: 10px; }
+  .cell.press, .fab.press { transform: scale(.92); }
+  @media (prefers-reduced-motion: reduce) { .tx, .crow, .stat.tap, .cell, button { transition: none; } .press, .cell.press, .fab.press { transform: none; } }
   .pie { display: block; width: 100%; max-width: 420px; margin: 0 auto; }
   .pie text { font-size: 12px; fill: var(--ink); }
   .pie .pv { fill: var(--sub); font-size: 11px; }
@@ -111,7 +117,6 @@
   .mnav button { border: 0; background: none; color: var(--sub); font-size: 20px; padding: 0 10px; }
   .tap { cursor: pointer; position: relative; padding-right: 18px; }
   .tap::after { content: '›'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--sub); font-size: 20px; }
-  .tap:active { opacity: .6; }
   #list { z-index: 25; }
   #list .lbody { flex: 1; overflow-y: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   .lsum { padding: 14px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
@@ -210,7 +215,7 @@
 
 <script>
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = '37b50b825a';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = '0199cbe036';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -689,6 +694,26 @@ document.addEventListener('click', function (e) {
     else if (tp.hasAttribute('data-card')) openList({ kind: 'card', v: tp.getAttribute('data-card') });
   }
 });
+/* 누르는 효과: 손을 대면 살짝 눌림. 바로 스크롤하면 취소, 아주 짧게 눌러도 보이게 최소 시간은 유지 */
+(function () {
+  var el = null, x = 0, y = 0, wait = 0, at = 0;
+  function on() { wait = 0; if (el) { el.classList.add('press'); at = Date.now(); } }
+  function off(tap) {
+    if (!el) return;
+    var e = el, was = !wait; clearTimeout(wait); wait = 0; el = null;
+    if (!was) { if (!tap) return; e.classList.add('press'); at = Date.now(); }
+    setTimeout(function () { e.classList.remove('press'); }, tap ? Math.max(0, 110 - (Date.now() - at)) : 0);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    off(false);
+    var t = e.target.closest && e.target.closest('.tx, .crow, .stat.tap, .cell, button');
+    if (!t || (e.button || 0) !== 0) return;
+    el = t; x = e.clientX; y = e.clientY; wait = setTimeout(on, 45);
+  }, { passive: true });
+  document.addEventListener('pointermove', function (e) { if (el && Math.abs(e.clientX - x) + Math.abs(e.clientY - y) > 10) off(false); }, { passive: true });
+  document.addEventListener('pointerup', function () { off(true); }, { passive: true });
+  document.addEventListener('pointercancel', function () { off(false); }, { passive: true });
+})();
 document.addEventListener('visibilitychange', function () { if (!document.hidden && $('page').className.indexOf('on') < 0) load(); });
 
 (function init() {

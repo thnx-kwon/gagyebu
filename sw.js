@@ -1,5 +1,5 @@
 // 앱 화면 파일만 저장해 두고 바로 띄움 (데이터는 저장하지 않음). 새 버전은 화면에서 version.json으로 확인해 설치.
-const CACHE = 'gagyebu-37b50b825a';
+const CACHE = 'gagyebu-0199cbe036';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
   // 중간 캐시(브라우저·GitHub)에 남은 옛 파일 말고 새로 받아서 저장
