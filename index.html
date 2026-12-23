@@ -117,7 +117,13 @@
   .mnav button { border: 0; background: none; color: var(--sub); font-size: 20px; padding: 0 10px; }
   .tap { cursor: pointer; position: relative; padding-right: 18px; }
   .tap::after { content: '›'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--sub); font-size: 20px; }
+  /* 내역 화면으로 넘어갈 때: 오른쪽에서 살짝 밀려 들어오고, 닫으면 되돌아감 */
   #list { z-index: 25; }
+  #list.on { animation: pgIn .24s cubic-bezier(.2,.8,.2,1); }
+  #list.leaving { display: flex; pointer-events: none; animation: pgOut .16s ease-in forwards; }
+  @keyframes pgIn { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes pgOut { to { opacity: 0; transform: translateX(28px); } }
+  @media (prefers-reduced-motion: reduce) { #list.on, #list.leaving { animation-duration: .01s; } }
   #list .lbody { flex: 1; overflow-y: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   .lsum { padding: 14px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
   .lsum b { font-size: 22px; display: block; margin-top: 2px; }
@@ -215,7 +221,7 @@
 
 <script>
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = '0199cbe036';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = 'c896d6c97b';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -242,18 +248,27 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function addMonth(m, n) { var y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)) - 1 + n; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return y + '-' + pad(mo + 1); }
 var PALETTE = ['#f2545b', '#f7873c', '#f6b73c', '#f2d43d', '#b5d334', '#6cc46a', '#3fb8a5', '#56b6e3', '#4b8bea', '#7a6ff0', '#b45de0', '#e45ca7', '#9a9aa0'];
+var ETC_COLOR = PALETTE[PALETTE.length - 1];
 function catColor(i) { return PALETTE[Math.min(i, PALETTE.length - 1)]; }
+/* 도표에 따로 보일 분류: 4% 이상만(최대 9개). 나머지는 '그 외'로 묶음 (하나뿐이면 그대로) */
+function pieHead(vals, total) {
+  var n = vals.filter(function (v, i) { return i < 9 && v / total >= 0.04; }).length;
+  return vals.length - n < 2 ? vals.length : n;
+}
 /* 원형 도표: 큰 조각엔 바깥으로 선을 빼서 이름·비율 표시 */
 function pieSvg(cats, vals, total) {
   if (!total) return '';
+  var head = pieHead(vals, total), etc = cats.length - head;
+  if (etc) { cats = cats.slice(0, head).concat('그 외 ' + etc + '개'); vals = vals.slice(0, head).concat(vals.slice(head).reduce(function (a, v) { return a + v; }, 0)); }
   var W = 360, H = 250, cx = 180, cy = 125, r = 78, a0 = -Math.PI / 2, paths = '', labels = [];
   cats.forEach(function (c, i) {
     var f = vals[i] / total, a1 = a0 + f * Math.PI * 2, large = f > 0.5 ? 1 : 0;
     var x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
     var d = f >= 0.9999 ? 'M' + cx + ',' + (cy - r) + 'A' + r + ',' + r + ' 0 1 1 ' + (cx - 0.01) + ',' + (cy - r) + 'Z'
       : 'M' + cx + ',' + cy + 'L' + x0.toFixed(1) + ',' + y0.toFixed(1) + 'A' + r + ',' + r + ' 0 ' + large + ' 1 ' + x1.toFixed(1) + ',' + y1.toFixed(1) + 'Z';
-    paths += '<path class="tap" data-cat="' + esc(c) + '" fill="' + catColor(i) + '" d="' + d + '"/>';
-    if (f >= 0.04) { var am = (a0 + a1) / 2; labels.push({ c: c, f: f, am: am, right: Math.cos(am) >= 0, y: cy + (r + 22) * Math.sin(am), col: catColor(i) }); }
+    var isEtc = etc && i === head, col = isEtc ? ETC_COLOR : catColor(i);
+    paths += '<path class="tap" ' + (isEtc ? 'data-etc="1"' : 'data-cat="' + esc(c) + '"') + ' fill="' + col + '" d="' + d + '"/>';
+    if (f >= 0.04 || isEtc) { var am = (a0 + a1) / 2; labels.push({ c: c, f: f, am: am, right: Math.cos(am) >= 0, y: cy + (r + 22) * Math.sin(am), col: col }); }
     a0 = a1;
   });
   // 같은 쪽 라벨끼리 겹치지 않게 위아래로 벌림
@@ -280,10 +295,10 @@ function lineSvg(months, vals, sel) {
   var grid = ''; for (var g = 0; g <= 3; g++) { var gy = top + (H - top - bot) * g / 3; grid += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + gy + '" y2="' + gy + '" stroke="var(--line)"/>'; }
   var line = '<polyline fill="none" stroke="var(--exp)" stroke-width="2.5" points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>';
   var dots = months.map(function (m, i) {
-    var on = m === sel, p = pts[i];
+    var on = m === sel, p = pts[i], half = fmt(vals[i]).length * 3.8 + 1;   // 양 끝 금액이 화면 밖으로 잘리지 않게
     return '<g data-lm="' + m + '"' + (on ? ' class="sel"' : '') + '><rect x="' + (p[0] - step / 2) + '" y="0" width="' + step + '" height="' + H + '" fill="transparent"/>' +
       '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (on ? 6 : 4) + '" fill="' + (on ? 'var(--exp)' : 'var(--card)') + '" stroke="var(--exp)" stroke-width="2"/>' +
-      '<text class="v" x="' + p[0].toFixed(1) + '" y="' + (p[1] - 10).toFixed(1) + '" text-anchor="middle">' + fmt(vals[i]) + '</text>' +
+      '<text class="v" x="' + Math.min(W - half, Math.max(half, p[0])).toFixed(1) + '" y="' + (p[1] - 10).toFixed(1) + '" text-anchor="middle">' + fmt(vals[i]) + '</text>' +
       '<text x="' + p[0].toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + Number(m.slice(5)) + '월</text></g>';
   }).join('');
   return '<svg class="lchart" viewBox="0 0 ' + W + ' ' + H + '">' + grid + line + dots + '</svg>';
@@ -437,20 +452,24 @@ function blocks(items) {
 function isOn(id) { return $(id).className.indexOf('on') >= 0; }
 function pushNav(name) { try { history.pushState({ gb: name }, ''); } catch (e) {} }
 function navTop() { return history.state && history.state.gb; }
-window.addEventListener('popstate', function () {
+window.addEventListener('popstate', function (e) {
   if (isOn('page')) { closePageRaw(); return; }
-  if (isOn('list')) { closeListRaw(); return; }
+  if (isOn('list')) { closeListRaw(e.hasUAVisualTransition); return; }   // 아이폰 밀어서 뒤로가기는 폰이 직접 움직여 줌
   if (st.tab !== 'daily') showTab('daily');
 });
-function openList(spec) { st.list = spec; renderList(); if (!isOn('list')) pushNav('list'); $('list').className = 'page on'; $('lBody').scrollTop = 0; }
-function closeListRaw() { st.list = null; $('list').className = 'page'; }
+var leaveT = 0;
+function openList(spec) { clearTimeout(leaveT); st.list = spec; renderList(); if (!isOn('list')) pushNav('list'); $('list').className = 'page on'; $('lBody').scrollTop = 0; }
+function closeListRaw(instant) {
+  st.list = null; clearTimeout(leaveT); $('list').className = instant ? 'page' : 'page leaving';
+  if (!instant) leaveT = setTimeout(function () { $('list').className = 'page'; }, 170);
+}
 function closeList() { if (navTop() === 'list') history.back(); else closeListRaw(); }
 function renderList() {
   var s = st.list; if (!s) return;
   var d = st.data, mp = d.month.split('-'), ml = Number(mp[1]) + '월', html = '', title = '';
   if (s.kind === 'cat') {
     var cm = s.month || d.month, all = (st.all && st.all.items) || [];
-    var mine = all.filter(function (t) { return !isInc(t) && t.category === s.v; });
+    var mine = all.filter(function (t) { return !isInc(t) && (s.cats ? s.cats.indexOf(t.category) >= 0 : t.category === s.v); });
     var months = [0, 1, 2, 3, 4, 5].map(function (k) { return addMonth(cm, k - 5); });
     var vals = months.map(function (m) { return mine.reduce(function (a, t) { return a + (t.date.slice(0, 7) === m ? t.amount : 0); }, 0); });
     var its0 = mine.filter(function (t) { return t.date.slice(0, 7) === cm; });
@@ -545,10 +564,12 @@ function render() {
   // 통계
   var cats = Object.keys(d.byCategory).sort(function (a, b) { return d.byCategory[b] - d.byCategory[a]; });
   var pos = cats.filter(function (c) { return d.byCategory[c] > 0; });
-  $('pie').innerHTML = pieSvg(pos, pos.map(function (c) { return d.byCategory[c]; }), pos.reduce(function (a, c) { return a + d.byCategory[c]; }, 0));
+  var posV = pos.map(function (c) { return d.byCategory[c]; }), posT = posV.reduce(function (a, v) { return a + v; }, 0);
+  var head = pieHead(posV, posT); st.etc = pos.slice(head);
+  $('pie').innerHTML = pieSvg(pos, posV, posT);
   $('byCat').innerHTML = cats.map(function (c, i) {
     var v = d.byCategory[c], pct = d.total ? Math.round(v / d.total * 100) : 0;
-    return '<div class="crow tap" data-cat="' + esc(c) + '"><span class="pc" style="background:' + catColor(i) + '">' + pct + '%</span><span class="nm">' + esc(c) + '</span><b class="num">' + won(v) + '</b></div>';
+    return '<div class="crow tap" data-cat="' + esc(c) + '"><span class="pc" style="background:' + (i < head ? catColor(i) : ETC_COLOR) + '">' + pct + '%</span><span class="nm">' + esc(c) + '</span><b class="num">' + won(v) + '</b></div>';
   }).join('') || '<div class="empty">데이터 없음</div>';
   $('byPerson').innerHTML = CONF.people.map(function (n) {
     var v = d.byPerson[n] || 0, pct = d.total ? Math.round(v / d.total * 100) : 0;
@@ -689,7 +710,8 @@ document.addEventListener('click', function (e) {
   var cell = e.target.closest('.cell'); if (cell) { st.selDay = cell.getAttribute('data-day'); render(); return; }
   var lm = e.target.closest('#lBody [data-lm]'); if (lm && st.list) { st.list.month = lm.getAttribute('data-lm'); renderList(); return; }
   var tp = e.target.closest('.tap'); if (tp) {
-    if (tp.hasAttribute('data-cat')) openList({ kind: 'cat', v: tp.getAttribute('data-cat') });
+    if (tp.hasAttribute('data-etc')) openList({ kind: 'cat', v: '그 외 ' + st.etc.length + '개', cats: st.etc.slice() });
+    else if (tp.hasAttribute('data-cat')) openList({ kind: 'cat', v: tp.getAttribute('data-cat') });
     else if (tp.hasAttribute('data-person')) openList({ kind: 'person', v: tp.getAttribute('data-person') });
     else if (tp.hasAttribute('data-card')) openList({ kind: 'card', v: tp.getAttribute('data-card') });
   }
