@@ -320,7 +320,7 @@ var SPLASH = (function () {
 <script type="text/x-app">
 performance.mark('app');
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = 'd16bfefad9';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = 'aae6fd828f';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -513,7 +513,8 @@ function closeVerse(el) {
   var s = getComputedStyle(el), full = { height: el.offsetHeight + 'px', paddingTop: s.paddingTop, paddingBottom: s.paddingBottom, marginTop: s.marginTop, marginBottom: s.marginBottom };
   el.style.overflow = 'hidden'; el.style.pointerEvents = 'none';
   el.animate([Object.assign({ opacity: 1 }, full), Object.assign({ opacity: 0, offset: 0.45 }, full),
-    { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px' }], { duration: 340, easing: 'ease-out' }).onfinish = function () { el.remove(); };
+    { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px' }], { duration: 340, easing: 'ease-out', fill: 'forwards' });
+  setTimeout(function () { el.remove(); }, 350);   // 화면이 가려져 효과가 멈춰도 확실히 지움
 }
 function verseText() { return '<p>' + esc(st.verse[0]) + '</p><cite>' + esc(st.verse[1]) + '</cite>'; }
 function load() {
