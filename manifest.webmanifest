@@ -2,7 +2,7 @@
  "name": "우리집 가계부",
  "short_name": "가계부",
  "display": "standalone",
- "background_color": "#f4f4f6",
+ "background_color": "#1c1c1e",
  "theme_color": "#ffffff",
  "lang": "ko",
  "icons": [
