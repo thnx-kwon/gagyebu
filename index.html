@@ -159,6 +159,14 @@
     padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; white-space: nowrap; }
   .toast.on { opacity: 1; }
   .loading { opacity: .45; transition: opacity .15s; }
+  /* 처음 불러오기가 길어질 때만 나오는 구절 */
+  .verse { padding: 15vh 30px 0; text-align: center; animation: vIn .6s ease-out; }
+  .verse p { margin: 0 auto; max-width: 19em; font-size: 19px; line-height: 1.75; word-break: keep-all; color: var(--ink); text-wrap: balance; }
+  .verse cite { display: block; margin-top: 16px; font-size: 14px; font-style: normal; color: var(--sub); }
+  .verse small { display: block; margin-top: 44px; font-size: 13px; color: var(--sub); animation: vWait 1.6s ease-in-out infinite alternate; }
+  @keyframes vIn { from { opacity: 0; transform: translateY(6px); } }
+  @keyframes vWait { from { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .verse, .verse small { animation: none; } }
 </style>
 </head>
 <body>
@@ -221,7 +229,7 @@
 
 <script>
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = 'c896d6c97b';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = '72cc422649';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -388,7 +396,8 @@ function flush() {
 
 function call(action, payload, cb, onErr) {
   var fail = function (e) {
-    $('main').className = '';
+    $('main').className = ''; clearTimeout(verseT); verseT = 0;
+    var vs = document.querySelector('.verse small'); if (vs) vs.textContent = '아직 못 불러왔어요 · 잠시 뒤 다시 시도할게요';
     if (onErr) return onErr(e);
     if (STATIC && e && e.name === 'TypeError') return showNet(true);   // 네트워크 끊김
     toast('오류: ' + (e && e.message ? e.message : e));
@@ -406,9 +415,48 @@ function call(action, payload, cb, onErr) {
 }
 /* 저장·수정·삭제: 화면은 먼저 바꾸고, 보낼 내역함에 넣어 순서대로 올림 (오프라인이면 연결될 때) */
 function write(action, payload) { queue(action, payload); }
+/* 저장된 내역 없이 처음 열어 0.5초 넘게 걸릴 때만 구절을 보여줌. 내역이 오면 바로 바뀜 (구절 때문에 늦어지지 않음)
+   성경은 개역한글(저작권 만료), 나머지는 고전을 직접 옮긴 것 */
+var VERSES = [
+  ['믿음, 소망, 사랑, 이 세 가지는 항상 있을 것인데 그 중에 제일은 사랑이라', '고린도전서 13:13'],
+  ['만족할 줄 아는 사람이 부유한 사람이다', '노자, 도덕경'],
+  ['유순한 대답은 분노를 쉬게 하여도 과격한 말은 노를 격동하느니라', '잠언 15:1'],
+  ['두 사람이 한 사람보다 나음은 저희가 수고함으로 좋은 상을 얻을 것임이라', '전도서 4:9'],
+  ['내가 원하지 않는 일은 남에게도 하지 말라', '공자, 논어'],
+  ['사랑은 오래 참고, 사랑은 온유하며, 투기하는 자가 되지 아니하며, 사랑은 자랑하지 아니하며, 교만하지 아니하며', '고린도전서 13:4'],
+  ['우리는 현실보다 상상 속에서 더 자주 괴로워한다', '세네카'],
+  ['마른 떡 한 조각만 있고도 화목하는 것이 육선이 집에 가득하고 다투는 것보다 나으니라', '잠언 17:1'],
+  ['내일 일을 위하여 염려하지 말라 내일 일은 내일 염려할 것이요 한 날 괴로움은 그 날에 족하니라', '마태복음 6:34'],
+  ['천 리 길도 한 걸음에서 시작된다', '노자, 도덕경'],
+  ['즐거워하는 자들로 함께 즐거워하고 우는 자들로 함께 울라', '로마서 12:15'],
+  ['집안이 화목하면 모든 일이 잘 풀린다', '명심보감'],
+  ['무엇이든지 남에게 대접을 받고자 하는대로 너희도 남을 대접하라', '마태복음 7:12'],
+  ['사람을 괴롭히는 것은 일 자체가 아니라 그 일을 보는 생각이다', '에픽테토스'],
+  ['노하기를 더디하는 자는 용사보다 낫고 자기의 마음을 다스리는 자는 성을 빼앗는 자보다 나으니라', '잠언 16:32'],
+  ['세 사람이 함께 가면 그 가운데 반드시 나의 스승이 있다', '공자, 논어'],
+  ['한 사람이면 패하겠거니와 두 사람이면 능히 당하나니 삼겹 줄은 쉽게 끊어지지 아니하느니라', '전도서 4:12'],
+  ['한때의 화를 참으면 백 날의 근심을 면한다', '명심보감'],
+  ['우리가 선을 행하되 낙심하지 말지니 피곤하지 아니하면 때가 이르매 거두리라', '갈라디아서 6:9'],
+  ['남을 아는 사람은 지혜롭고, 자신을 아는 사람은 밝다', '노자, 도덕경'],
+  ['마음의 즐거움은 얼굴을 빛나게 하여도 마음의 근심은 심령을 상하게 하느니라', '잠언 15:13'],
+  ['친구는 사랑이 끊이지 아니하고 형제는 위급한 때까지 위하여 났느니라', '잠언 17:17'],
+  ['모든 것을 참으며, 모든 것을 믿으며, 모든 것을 바라며, 모든 것을 견디느니라', '고린도전서 13:7']
+];
+var verseT = 0;
+function waitVerse() {
+  if (st.all || verseT) return;
+  verseT = setTimeout(function () {
+    if (st.all) return;
+    var i = Math.floor(Math.random() * VERSES.length);
+    try { var last = localStorage.getItem('gb_verse'); if (last !== null) i = (Number(last) + 1) % VERSES.length; localStorage.setItem('gb_verse', i); } catch (e) {}
+    var v = VERSES[i] || VERSES[0];
+    $('main').className = '';
+    $('daily').innerHTML = '<div class="verse"><p>' + esc(v[0]) + '</p><cite>' + esc(v[1]) + '</cite><small>내역 불러오는 중…</small></div>';
+  }, 500);
+}
 function load() {
   if (!online()) { showNet(true); return; }
-  if (!st.all) $('main').className = 'loading';
+  if (!st.all && !verseT) { $('main').className = 'loading'; waitVerse(); }
   var seq = sentSeq;
   call('all', { rev: st.all && st.all.rev }, function (d) {
     if (seq !== sentSeq) return;   // 불러오는 사이에 올라간 게 있음 → 뒤따르는 새 불러오기를 씀
