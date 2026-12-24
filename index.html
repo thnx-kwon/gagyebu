@@ -168,6 +168,7 @@
   #splash { position: fixed; inset: 0; z-index: 90; background: var(--head); display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 0 30px 10vh; text-align: center; transition: opacity .28s ease-out .14s; }
   #splash p { margin: 0 auto; max-width: 19em; font-size: 19px; line-height: 1.75; word-break: keep-all; color: var(--ink); text-wrap: balance; }
+  #splash q { display: block; margin: 14px auto 0; max-width: 21em; font-size: 15px; line-height: 1.6; color: var(--sub); quotes: none; text-wrap: balance; }
   #splash cite { display: block; margin-top: 16px; font-size: 14px; font-style: normal; color: var(--sub); }
   #splash .vt { transition: opacity .2s ease-out, transform .2s ease-out; }
   #splash small { position: absolute; left: 0; right: 0; bottom: 14vh; font-size: 13px; color: var(--sub); opacity: 0; transition: opacity .3s; }
@@ -178,6 +179,7 @@
   /* 내역이 뜬 뒤에도 읽을 수 있게 남는 작은 구절 카드 (누르면 닫힘) */
   .vcard { position: relative; background: var(--card); margin: 8px 0; padding: 16px 28px 14px; text-align: center; cursor: pointer; }
   .vcard p { margin: 0; font-size: 15px; line-height: 1.6; word-break: keep-all; color: var(--ink); text-wrap: balance; }
+  .vcard q { display: block; margin-top: 5px; font-size: 13px; line-height: 1.5; color: var(--sub); quotes: none; text-wrap: balance; }
   .vcard cite { display: block; margin-top: 6px; font-size: 12px; font-style: normal; color: var(--sub); }
   @media (prefers-reduced-motion: reduce) { #splash.out .vt { transform: none; } }
 </style>
@@ -187,60 +189,60 @@
 <script>
 /* 앱 본체보다 먼저 실행: 구절을 바로 그려 놓고, 그 뒤에서 가계부를 준비함.
    성경은 개역한글(저작권 만료), 나머지는 고전을 직접 옮긴 것 */
-var VERSES = [   // 아홉 개씩: 관계 2 · 위인 2 · 고전 4 · 성경 1
-  ['비난은 집비둘기와 같다. 언제나 집으로 되돌아온다', '데일 카네기, 인간관계론'],
-  ['작은 지출을 조심하라. 작은 구멍 하나가 큰 배를 가라앉힌다', '벤저민 프랭클린'],
-  ['만족할 줄 아는 사람이 부유한 사람이다', '노자, 도덕경'],
-  ['내가 원하지 않는 일은 남에게도 하지 말라', '공자, 논어'],
-  ['가장 중요한 것은 눈에 보이지 않는다', '생텍쥐페리, 어린 왕자'],
-  ['신에게는 아직 열두 척의 배가 있습니다', '이순신'],
-  ['우리는 현실보다 상상 속에서 더 자주 괴로워한다', '세네카'],
-  ['가장 좋은 복수는 상대와 똑같은 사람이 되지 않는 것이다', '마르쿠스 아우렐리우스'],
+var VERSES = [   // [번역, 누구, 원문(확인된 것만)] · 아홉 개씩: 관계 2 · 위인 2 · 고전 4 · 성경 1
+  ['비난은 집비둘기와 같다. 언제나 집으로 되돌아온다', '데일 카네기, 인간관계론', 'Criticisms are like homing pigeons. They always return home.'],
+  ['작은 지출을 조심하라. 작은 구멍 하나가 큰 배를 가라앉힌다', '벤저민 프랭클린', 'Beware of little expenses; a small leak will sink a great ship.'],
+  ['만족할 줄 아는 사람이 부유한 사람이다', '노자, 도덕경', '知足者富'],
+  ['내가 원하지 않는 일은 남에게도 하지 말라', '공자, 논어', '己所不欲 勿施於人'],
+  ['가장 중요한 것은 눈에 보이지 않는다', '생텍쥐페리, 어린 왕자', 'L’essentiel est invisible pour les yeux.'],
+  ['신에게는 아직 열두 척의 배가 있습니다', '이순신', '今臣戰船 尙有十二'],
+  ['우리는 현실보다 상상 속에서 더 자주 괴로워한다', '세네카', 'Saepius opinione quam re laboramus.'],
+  ['가장 좋은 복수는 상대와 똑같은 사람이 되지 않는 것이다', '마르쿠스 아우렐리우스', 'Ἄριστος τρόπος τοῦ ἀμύνεσθαι τὸ μὴ ἐξομοιοῦσθαι.'],
   ['믿음, 소망, 사랑, 이 세 가지는 항상 있을 것인데 그 중에 제일은 사랑이라', '고린도전서 13:13'],
   ['논쟁에서 이기는 유일한 방법은 논쟁을 피하는 것이다', '데일 카네기, 인간관계론'],
   ['부지런함과 검소함, 이 두 글자는 좋은 밭보다 나아서 평생 써도 다 쓰지 못한다', '정약용, 두 아들에게'],
-  ['먼저 어떤 사람이 되고 싶은지 스스로에게 말하라. 그다음 해야 할 일을 하라', '에픽테토스'],
-  ['가난한 사람은 적게 가진 사람이 아니라 더 많이 바라는 사람이다', '세네카'],
-  ['성공의 비결이 있다면, 상대의 입장에서 생각하고 바라보는 능력이다', '헨리 포드'],
-  ['사람은 자전거와 같다. 계속 움직여야 균형을 잡을 수 있다', '아인슈타인, 아들에게'],
-  ['남이 나를 알아주지 않음을 걱정하지 말고, 내가 남을 알지 못함을 걱정하라', '공자, 논어'],
-  ['마음은 생각의 빛깔로 물든다', '마르쿠스 아우렐리우스'],
+  ['먼저 어떤 사람이 되고 싶은지 스스로에게 말하라. 그다음 해야 할 일을 하라', '에픽테토스', 'Τίς εἶναι θέλεις, σαυτῷ πρῶτον εἰπέ· εἶθ’ οὕτως ποίει ἃ ποιεῖς.'],
+  ['가난한 사람은 적게 가진 사람이 아니라 더 많이 바라는 사람이다', '세네카', 'Non qui parum habet, sed qui plus cupit, pauper est.'],
+  ['성공의 비결이 있다면, 상대의 입장에서 생각하고 바라보는 능력이다', '헨리 포드', '… the ability to get the other person’s point of view'],
+  ['사람은 자전거와 같다. 계속 움직여야 균형을 잡을 수 있다', '아인슈타인, 아들에게', 'Beim Menschen ist es wie beim Velo …'],
+  ['남이 나를 알아주지 않음을 걱정하지 말고, 내가 남을 알지 못함을 걱정하라', '공자, 논어', '不患人之不己知 患不知人也'],
+  ['마음은 생각의 빛깔로 물든다', '마르쿠스 아우렐리우스', 'Βάπτεται ὑπὸ τῶν φαντασιῶν ἡ ψυχή.'],
   ['내일 일을 위하여 염려하지 말라 내일 일은 내일 염려할 것이요 한 날 괴로움은 그 날에 족하니라', '마태복음 6:34'],
   ['나에게 관심을 갖게 하려는 두 해보다, 상대에게 관심을 갖는 두 달이 더 많은 친구를 만든다', '데일 카네기, 인간관계론'],
-  ['세상은 고통으로 가득하지만, 그것을 이겨 내는 일로도 가득하다', '헬렌 켈러'],
-  ['사람을 괴롭히는 것은 일 자체가 아니라 그 일을 보는 생각이다', '에픽테토스'],
-  ['아는 것은 좋아하는 것만 못하고, 좋아하는 것은 즐기는 것만 못하다', '공자, 논어'],
-  ['사람의 가장 깊은 본성은 인정받고 싶은 갈망이다', '윌리엄 제임스'],
-  ['하루라도 책을 읽지 않으면 입안에 가시가 돋는다', '안중근'],
+  ['세상은 고통으로 가득하지만, 그것을 이겨 내는 일로도 가득하다', '헬렌 켈러', '… it is full also of the overcoming of it.'],
+  ['사람을 괴롭히는 것은 일 자체가 아니라 그 일을 보는 생각이다', '에픽테토스', 'Ταράσσει τοὺς ἀνθρώπους οὐ τὰ πράγματα, ἀλλὰ τὰ περὶ τῶν πραγμάτων δόγματα.'],
+  ['아는 것은 좋아하는 것만 못하고, 좋아하는 것은 즐기는 것만 못하다', '공자, 논어', '知之者不如好之者 好之者不如樂之者'],
+  ['사람의 가장 깊은 본성은 인정받고 싶은 갈망이다', '윌리엄 제임스', 'The deepest principle of human nature is the craving to be appreciated.'],
+  ['하루라도 책을 읽지 않으면 입안에 가시가 돋는다', '안중근', '一日不讀書 口中生荊棘'],
   ['좋은 사람이 어떤 사람인지 더 따지지 말고, 그런 사람이 되어라', '마르쿠스 아우렐리우스'],
-  ['가장 좋은 것은 물과 같다. 물은 만물을 이롭게 하면서도 다투지 않는다', '노자, 도덕경'],
+  ['가장 좋은 것은 물과 같다. 물은 만물을 이롭게 하면서도 다투지 않는다', '노자, 도덕경', '上善若水 水善利萬物而不爭'],
   ['마른 떡 한 조각만 있고도 화목하는 것이 육선이 집에 가득하고 다투는 것보다 나으니라', '잠언 17:1'],
   ['사람을 움직이는 방법은 하나뿐이다. 스스로 하고 싶어지게 만드는 것이다', '데일 카네기, 인간관계론'],
   ['모두가 세상을 바꾸겠다고 생각하지만, 자기 자신을 바꾸겠다고 생각하는 사람은 없다', '톨스토이'],
-  ['한때의 화를 참으면 백 날의 근심을 면한다', '명심보감'],
-  ['감사하는 마음은 가장 큰 덕일 뿐 아니라 다른 모든 덕의 어버이다', '키케로'],
-  ['이해받으려 하기 전에 먼저 이해하라', '스티븐 코비'],
+  ['한때의 화를 참으면 백 날의 근심을 면한다', '명심보감', '忍一時之忿 免百日之憂'],
+  ['감사하는 마음은 가장 큰 덕일 뿐 아니라 다른 모든 덕의 어버이다', '키케로', 'Una virtus non solum maxima, sed etiam mater virtutum omnium reliquarum.'],
+  ['이해받으려 하기 전에 먼저 이해하라', '스티븐 코비', 'Seek first to understand, then to be understood.'],
   ['오직 한없이 가지고 싶은 것은 높은 문화의 힘이다', '김구, 나의 소원'],
-  ['빨리 하려 하면 이르지 못하고, 작은 이익에 매이면 큰일을 이루지 못한다', '공자, 논어'],
-  ['우리는 짧은 삶을 받은 것이 아니라, 삶을 짧게 만들고 있다', '세네카'],
+  ['빨리 하려 하면 이르지 못하고, 작은 이익에 매이면 큰일을 이루지 못한다', '공자, 논어', '欲速則不達 見小利則大事不成'],
+  ['우리는 짧은 삶을 받은 것이 아니라, 삶을 짧게 만들고 있다', '세네카', 'Non accipimus brevem vitam, sed fecimus.'],
   ['무엇이든지 남에게 대접을 받고자 하는대로 너희도 남을 대접하라', '마태복음 7:12'],
   ['사람에게 자기 이름은 어떤 말보다 달콤하고 중요한 소리다', '데일 카네기, 인간관계론'],
-  ['누구에게도 악의를 품지 말고, 모든 이를 사랑으로 대하자', '에이브러햄 링컨'],
-  ['덕이 있는 사람은 외롭지 않다. 반드시 이웃이 있다', '공자, 논어'],
-  ['어려워서 못 하는 것이 아니라, 하지 않아서 어려운 것이다', '세네카'],
+  ['누구에게도 악의를 품지 말고, 모든 이를 사랑으로 대하자', '에이브러햄 링컨', 'With malice toward none, with charity for all'],
+  ['덕이 있는 사람은 외롭지 않다. 반드시 이웃이 있다', '공자, 논어', '德不孤 必有隣'],
+  ['어려워서 못 하는 것이 아니라, 하지 않아서 어려운 것이다', '세네카', 'Non quia difficilia sunt non audemus, sed quia non audemus difficilia sunt.'],
   ['모든 고민은 인간관계에서 비롯된다', '알프레드 아들러'],
-  ['우리가 두려워해야 할 것은 두려움 그 자체뿐이다', '프랭클린 루스벨트'],
-  ['만족할 줄 알면 욕되지 않고, 멈출 줄 알면 위태롭지 않다', '노자, 도덕경'],
-  ['세 사람이 함께 가면 그 가운데 반드시 나의 스승이 있다', '공자, 논어'],
+  ['우리가 두려워해야 할 것은 두려움 그 자체뿐이다', '프랭클린 루스벨트', 'The only thing we have to fear is fear itself.'],
+  ['만족할 줄 알면 욕되지 않고, 멈출 줄 알면 위태롭지 않다', '노자, 도덕경', '知足不辱 知止不殆'],
+  ['세 사람이 함께 가면 그 가운데 반드시 나의 스승이 있다', '공자, 논어', '三人行 必有我師焉'],
   ['사랑은 오래 참고, 사랑은 온유하며, 투기하는 자가 되지 아니하며, 사랑은 자랑하지 아니하며, 교만하지 아니하며', '고린도전서 13:4'],
   ['사람을 그가 될 수 있는 모습으로 대하면, 그는 정말 그런 사람이 된다', '괴테'],
-  ['내 삶이 곧 내가 전하는 말이다', '간디'],
-  ['은혜를 베풀었으면 보답을 바라지 말고, 남에게 주었으면 뉘우치지 말라', '명심보감'],
-  ['친구는 또 하나의 나다', '아리스토텔레스'],
-  ['내가 만나는 사람은 누구나 어떤 점에서 나의 스승이다', '랄프 왈도 에머슨'],
-  ['사람은 노력하는 한 방황하게 마련이다', '괴테, 파우스트'],
-  ['하늘의 때는 땅의 이로움만 못하고, 땅의 이로움은 사람의 화합만 못하다', '맹자'],
-  ['남을 아는 사람은 지혜롭고, 자신을 아는 사람은 밝다', '노자, 도덕경'],
+  ['내 삶이 곧 내가 전하는 말이다', '간디', 'My life is my message.'],
+  ['은혜를 베풀었으면 보답을 바라지 말고, 남에게 주었으면 뉘우치지 말라', '명심보감', '施恩勿求報 與人勿追悔'],
+  ['친구는 또 하나의 나다', '아리스토텔레스', 'ὁ φίλος ἄλλος αὐτός'],
+  ['내가 만나는 사람은 누구나 어떤 점에서 나의 스승이다', '랄프 왈도 에머슨', 'Every man I meet is my master in some point.'],
+  ['사람은 노력하는 한 방황하게 마련이다', '괴테, 파우스트', 'Es irrt der Mensch, solang er strebt.'],
+  ['하늘의 때는 땅의 이로움만 못하고, 땅의 이로움은 사람의 화합만 못하다', '맹자', '天時不如地利 地利不如人和'],
+  ['남을 아는 사람은 지혜롭고, 자신을 아는 사람은 밝다', '노자, 도덕경', '知人者智 自知者明'],
   ['즐거워하는 자들로 함께 즐거워하고 우는 자들로 함께 울라', '로마서 12:15']
 ];
 var SPLASH = (function () {
@@ -264,8 +266,10 @@ var SPLASH = (function () {
   s.ready = function () { ready = true; check(); };
   if (skip) { gone = true; el.remove(); return s; }
   s.verse = VERSES[i] || VERSES[0];
-  var p = document.createElement('p'), c = document.createElement('cite'); p.textContent = s.verse[0]; c.textContent = s.verse[1];
-  el.firstChild.appendChild(p); el.firstChild.appendChild(c);
+  [['p', 0], ['q', 2], ['cite', 1]].forEach(function (x) {   // 번역 → 원문 → 누구
+    if (!s.verse[x[1]]) return;
+    var n = document.createElement(x[0]); n.textContent = s.verse[x[1]]; el.firstChild.appendChild(n);
+  });
   el.onclick = function () { if (ready) out(); };   // 누르면 바로 넘어감
   requestAnimationFrame(shown); setTimeout(shown, 300); setTimeout(out, 12000);
   return s;
@@ -331,7 +335,7 @@ var SPLASH = (function () {
 <script type="text/x-app">
 performance.mark('app');
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = '437d6bb308';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = '363b4fe9f3';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -527,7 +531,7 @@ function closeVerse(el) {
     { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px' }], { duration: 340, easing: 'ease-out', fill: 'forwards' });
   setTimeout(function () { el.remove(); }, 350);   // 화면이 가려져 효과가 멈춰도 확실히 지움
 }
-function verseText() { return '<p>' + esc(st.verse[0]) + '</p><cite>' + esc(st.verse[1]) + '</cite>'; }
+function verseText() { return '<p>' + esc(st.verse[0]) + '</p>' + (st.verse[2] ? '<q>' + esc(st.verse[2]) + '</q>' : '') + '<cite>' + esc(st.verse[1]) + '</cite>'; }
 function load() {
   if (!online()) { showNet(true); SPLASH.ready(); return; }
   if (!st.all) $('main').className = 'loading';
