@@ -141,6 +141,17 @@
   .kind button { flex: 1; padding: 9px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--sub); font-size: 15px; }
   .kind button.on.exp { border-color: var(--exp); color: var(--exp); font-weight: 700; }
   .kind button.on.inc { border-color: var(--inc); color: var(--inc); font-weight: 700; }
+  .kind .cpb { flex: 1.5; border-style: dashed; color: var(--accent); white-space: nowrap; }
+  .kind .cpb.on { background: var(--soft); border-style: solid; border-color: var(--accent); }
+  .cpbox { display: none; flex-direction: column; flex-shrink: 0; max-height: 52vh; background: var(--card); border-bottom: 8px solid var(--bg); }
+  .cpbox.on { display: flex; }
+  .cpbox input { flex-shrink: 0; margin: 10px 14px; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 16px; font-family: inherit; outline: none; -webkit-appearance: none; }
+  #cpList { overflow: auto; }
+  .cpr { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font-size: 15px; font-family: inherit; text-align: left; }
+  .cpr span { flex: 1; min-width: 0; }
+  .cpr b, .cpr small { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cpr small { margin-top: 2px; font-size: 12px; color: var(--sub); }
+  .fr .mini { flex-shrink: 0; padding: 7px 10px; border: 0; border-radius: 8px; background: var(--soft); color: var(--accent); font-size: 13px; font-family: inherit; white-space: nowrap; }
   .form { flex: 1; overflow: auto; background: var(--card); }
   .fr { display: flex; align-items: center; padding: 0 14px; border-bottom: 1px solid var(--line); min-height: 52px; cursor: pointer; }
   .fr label { width: 56px; color: var(--sub); flex-shrink: 0; }
@@ -320,9 +331,10 @@ var SPLASH = (function () {
 <!-- 입력/수정 화면 -->
 <div class="page" id="page">
   <div class="pagehead"><button id="pClose">닫기</button><b id="pTitle">지출</b><button id="pSave2">저장</button></div>
-  <div class="kind"><button class="exp on" data-k="지출">지출</button><button class="inc" data-k="수입">수입</button></div>
-  <div class="form">
-    <div class="fr" id="rDate"><label>날짜</label><input type="date" id="fDate"></div>
+  <div class="kind"><button class="exp on" data-k="지출">지출</button><button class="inc" data-k="수입">수입</button><button type="button" class="cpb" id="pCopyOld">지난 내역 복사</button></div>
+  <div class="cpbox" id="cpBox"><input id="cpQ" type="search" placeholder="가게·내용으로 찾기" autocomplete="off" enterkeyhint="search"><div id="cpList"></div></div>
+  <div class="form" id="form">
+    <div class="fr" id="rDate"><label>날짜</label><input type="date" id="fDate"><button type="button" class="mini" id="pOrig" style="display:none"></button></div>
     <div class="fr" id="rAmt"><label>금액</label><input class="amt num" id="fAmount" inputmode="decimal" placeholder="0" autocomplete="off"></div>
     <div class="calc" id="rCalc"><div class="res num" id="vCalc" aria-live="polite"></div><button type="button" data-op="+" aria-label="더하기">+</button><button type="button" data-op="−" aria-label="빼기">−</button><button type="button" data-op="×" aria-label="곱하기">×</button><button type="button" data-op="÷" aria-label="나누기">÷</button><button type="button" class="eq" data-op="=" aria-label="계산하기">=</button></div>
     <div class="fr" data-pick="cat"><label>분류</label><div class="val ph" id="vCat">선택</div></div>
@@ -337,14 +349,14 @@ var SPLASH = (function () {
     <div class="muted" id="autoNote" style="padding:12px 14px;display:none">카드 알림으로 자동 기록된 내역이라 날짜·금액·자산은 바꿀 수 없어요. 분류·내용·메모는 고칠 수 있어요.</div>
   </div>
   <div class="actions" id="actNew"><button class="save" id="pSave">저장하기</button><button class="more" id="pMore">계속 입력</button></div>
-  <div class="actions" id="actEdit" style="display:none"><button class="del" id="pDel">삭제</button><button class="save" id="pUpdate">수정</button></div>
+  <div class="actions" id="actEdit" style="display:none"><button class="del" id="pDel">삭제</button><button class="more" id="pCopy">복사</button><button class="save" id="pUpdate">수정</button></div>
 </div>
 <div class="toast" id="toast"></div>
 
 <script type="text/x-app">
 performance.mark('app');
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = 'fbc8013c3d';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = 'd651a77ab5';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -769,8 +781,8 @@ function picker(id, list, cur, onPick, first) {
   el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; onPick(b.getAttribute('data-v')); el.className = 'picker'; refreshForm(); };
 }
 function refreshForm() {
-  $('pTitle').textContent = f.edit ? '내역 수정' : f.kind;
-  Array.prototype.forEach.call(document.querySelectorAll('.kind button'), function (b) { var k = b.getAttribute('data-k'); b.className = (k === '수입' ? 'inc' : 'exp') + (k === f.kind ? ' on' : ''); });
+  $('pTitle').textContent = f.edit ? '내역 수정' : f.copy ? f.kind + ' 복사' : f.kind;
+  Array.prototype.forEach.call(document.querySelectorAll('.kind [data-k]'), function (b) { var k = b.getAttribute('data-k'); b.className = (k === '수입' ? 'inc' : 'exp') + (k === f.kind ? ' on' : ''); });
   $('vCat').textContent = f.cat || '선택'; $('vCat').className = 'val' + (f.cat ? '' : ' ph');
   $('vCard').textContent = f.card || '선택'; $('vCard').className = 'val' + (f.card ? '' : ' ph');
   $('vPerson').textContent = f.person;
@@ -780,31 +792,64 @@ function refreshForm() {
   picker('pkCard', CONF.methods, f.card, function (v) { f.card = v; });
   picker('pkPerson', CONF.people, f.person, function (v) { f.person = v; try { localStorage.setItem('gb_person', v); } catch (e) {} });
 }
-function openNew(date) {
-  f.edit = null; f.first = null; f.kind = '지출'; f.cat = ''; f.card = '';
-  $('fDate').value = date || today(); setAmt(''); $('fMerchant').value = ''; $('fMemo').value = ''; $('fMonths').value = '1';
-  ['rDate', 'rAmt', 'rCard'].forEach(function (id) { $(id).className = 'fr'; });
-  $('rCalc').style.display = ''; document.querySelector('.kind').style.display = ''; $('autoNote').style.display = 'none';
+/* 입력칸을 '새로 추가' 상태로 (수정 화면에서 잠겨 있던 칸도 풀기) */
+function newForm() {
+  f.edit = null; closeCopy(); $('pOrig').style.display = 'none';
+  ['rDate', 'rAmt', 'rCard', 'rMonths'].forEach(function (id) { $(id).className = 'fr'; });
+  $('rCalc').style.display = ''; document.querySelector('.kind').style.display = ''; $('pCopyOld').style.display = ''; $('autoNote').style.display = 'none';
   $('actNew').style.display = ''; $('actEdit').style.display = 'none';
-  refreshForm(); if (!isOn('page')) pushNav('page'); showPage('page');
-  setTimeout(function () { $('fAmount').focus(); }, 150);
+}
+/* ---------- 복사: 지난 내역을 그대로 채운 새 입력. 저장해야 추가되고, 원래 내역은 그대로 ---------- */
+function copyFrom(t, date) {
+  f.first = t.type === '승인' ? shopCats(t) : null; f.kind = isInc(t) ? '수입' : '지출'; f.card = t.card; f.person = t.person; f.copy = true;
+  f.cat = cats().indexOf(t.category) >= 0 ? t.category : '';
+  $('fDate').value = date; setAmt(t.amount ? fmt(t.amount) : ''); $('fMerchant').value = t.merchant === '(내용 없음)' ? '' : t.merchant; $('fMemo').value = t.memo || ''; $('fMonths').value = String(t.months || 1);
+  newForm(); refreshForm(); $('form').scrollTop = 0; fade('form');
+  if (!f.cat) $('pkCat').className = 'picker on';
+}
+function closeCopy() { $('cpBox').className = 'cpbox'; $('pCopyOld').className = 'cpb'; $('cpQ').value = ''; f.cl = []; }
+/* 지난 내역: 내 것 먼저, 최근 순. 똑같은 건 한 번만 */
+function copyList(q) {
+  var norm = function (s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }, seen = {}, mine = [], rest = [];
+  q = norm(q);
+  ((st.all && st.all.items) || []).forEach(function (t) {
+    if (t.type === '취소' || (q && norm([t.merchant, t.shop, t.category, t.memo].join(' ')).indexOf(q) < 0)) return;
+    var k = [t.merchant, t.category, t.card, t.amount, t.person].join('|'); if (seen[k]) return; seen[k] = 1;
+    (t.person === f.person ? mine : rest).push(t);
+  });
+  return mine.concat(rest).slice(0, 30);
+}
+function drawCopy() {
+  f.cl = copyList($('cpQ').value);
+  $('cpList').innerHTML = f.cl.length ? f.cl.map(function (t, i) {
+    return '<button type="button" class="cpr" data-i="' + i + '"><span><b>' + esc(t.merchant) + '</b><small>' + esc([Number(t.date.slice(5, 7)) + '/' + Number(t.date.slice(8)), t.category, t.card, t.person].join(' · ')) + '</small></span><em class="num ' + (isInc(t) ? 'inc' : 'exp') + '" style="font-style:normal">' + won(t.amount) + '</em></button>';
+  }).join('') : '<div class="empty">찾는 내역이 없어요</div>';
+  $('cpList').scrollTop = 0;
+}
+function openNew(date) {
+  f.first = null; f.kind = '지출'; f.cat = ''; f.card = ''; f.copy = false;
+  try { var me = localStorage.getItem('gb_person'); if (me && CONF.people.indexOf(me) >= 0) f.person = me; } catch (e) {}   // 상대방 내역을 보고 난 뒤에도 내 이름으로
+  $('fDate').value = date || today(); setAmt(''); $('fMerchant').value = ''; $('fMemo').value = ''; $('fMonths').value = '1';
+  newForm(); refreshForm(); if (!isOn('page')) pushNav('page'); showPage('page');
+  setTimeout(function () { if (!f.copy && $('cpBox').className === 'cpbox') $('fAmount').focus(); }, 150);
 }
 function openEdit(id) {
   var t = null; ((st.all && st.all.items) || []).forEach(function (x) { if (x.id === id) t = x; });
   if (!t) return;
   var auto = t.type === '승인' || t.type === '취소';
+  closeCopy(); $('pOrig').style.display = 'none'; $('pCopyOld').style.display = 'none'; f.copy = false;
   f.edit = t; f.first = auto ? shopCats(t) : null; f.kind = isInc(t) ? '수입' : '지출'; f.cat = t.category === UNSORTED ? '' : t.category; f.card = t.card; f.person = t.person;
   $('fDate').value = t.date; setAmt(fmt(t.amount)); $('fMerchant').value = t.merchant; $('fMemo').value = t.memo || ''; $('fMonths').value = String(t.months || 1);
   ['rDate', 'rAmt', 'rCard'].forEach(function (id) { $(id).className = 'fr' + (auto ? ' dis' : ''); });
   $('rMonths').className = 'fr' + (auto ? ' dis' : '');
   $('rCalc').style.display = auto ? 'none' : ''; document.querySelector('.kind').style.display = auto ? 'none' : ''; $('autoNote').style.display = auto ? '' : 'none';
-  $('pDel').textContent = auto ? '가계부에서 빼기' : '삭제';
+  $('pDel').textContent = auto ? '빼기' : '삭제';
   $('actNew').style.display = 'none'; $('actEdit').style.display = '';
   refreshForm(); if (t.category === UNSORTED) $('pkCat').className = 'picker on';   // 분류만 고르면 되게 바로 펼침
   if (!isOn('page')) pushNav('page'); showPage('page');
 }
 function closePage() { if (navTop() === 'page') history.back(); else closePageRaw(); }
-function closePageRaw() { hidePage('page'); Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; }); }
+function closePageRaw() { hidePage('page'); closeCopy(); Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; }); }
 
 function payload() {
   var am = amtValue($('fAmount').value);
@@ -823,7 +868,7 @@ function save(keepOpen) {
   }
   st.month = p.date.slice(0, 7);
   toast(online() ? '저장했어요' : '폰에 저장했어요 · 연결되면 올라가요');
-  if (keepOpen) { setAmt(''); $('fMerchant').value = ''; $('fMemo').value = ''; $('fAmount').focus(); }
+  if (keepOpen) { f.copy = false; $('pOrig').style.display = 'none'; refreshForm(); setAmt(''); $('fMerchant').value = ''; $('fMemo').value = ''; $('fAmount').focus(); }
   else closePage();
   render();
   write('add', p);
@@ -897,7 +942,7 @@ $('rCalc').onclick = function (e) {
   tidyAmt(s.slice(0, i) + op + s.slice(j), i + 1);
 };
 document.querySelector('.kind').onclick = function (e) {
-  var b = e.target.closest('button'); if (!b) return;
+  var b = e.target.closest('[data-k]'); if (!b) return;
   var k = b.getAttribute('data-k'); if (k !== f.kind) { f.kind = k; f.cat = ''; } refreshForm();
 };
 Array.prototype.forEach.call(document.querySelectorAll('[data-pick]'), function (r) {
@@ -909,6 +954,24 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-pick]'), function 
 $('pSave').onclick = function () { save(false); };
 $('pSave2').onclick = function () { if (f.edit) $('pUpdate').onclick(); else save(false); };
 $('pMore').onclick = function () { save(true); };
+$('pCopy').onclick = function () {   // 수정 화면에서 복사: 지금 칸에 적힌 그대로, 날짜는 오늘
+  var o = f.edit; if (!o) return; var p = payload();
+  copyFrom({ id: o.id, type: o.type === '취소' ? '승인' : f.kind === '수입' ? '수입' : o.type === '수입' ? '수동' : o.type, category: f.cat, card: f.card, person: f.person, amount: Number(p.amount) || o.amount,
+    merchant: p.merchant, memo: p.memo, months: Number($('fMonths').value) || 1, shop: o.shop }, today());
+  if (o.date !== today()) { $('pOrig').textContent = Number(o.date.slice(5, 7)) + '/' + Number(o.date.slice(8)) + '로'; $('pOrig').setAttribute('data-d', o.date); $('pOrig').style.display = ''; }
+  toast('복사했어요 · 고칠 것만 고치고 저장하세요');
+};
+$('pOrig').onclick = function () { $('fDate').value = this.getAttribute('data-d'); this.style.display = 'none'; };
+$('pCopyOld').onclick = function () {
+  if ($('cpBox').className !== 'cpbox') { closeCopy(); return; }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 자판을 내려 목록이 보이게
+  $('cpBox').className = 'cpbox on'; this.className = 'cpb on'; drawCopy();
+};
+$('cpQ').oninput = drawCopy;
+$('cpList').onclick = function (e) {
+  var b = e.target.closest('[data-i]'), t = b && f.cl[Number(b.getAttribute('data-i'))]; if (!t) return;
+  copyFrom(t, $('fDate').value || today());
+};
 $('pClose').onclick = closePage;
 $('lClose').onclick = closeList;
 $('pUpdate').onclick = function () {
@@ -926,7 +989,7 @@ $('pUpdate').onclick = function () {
 };
 $('pDel').onclick = function () {
   var t = f.edit; if (!t) return;
-  if (!confirm(this.textContent + ' 할까요?')) return;
+  if (!confirm(t.type === '승인' || t.type === '취소' ? '가계부에서 뺄까요?' : '삭제할까요?')) return;
   st.all.items = st.all.items.filter(function (x) { return x.id !== t.id; });
   closePage(); toast('처리했어요'); render();
   write('remove', { id: t.id });
