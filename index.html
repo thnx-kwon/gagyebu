@@ -63,7 +63,8 @@
   .tx .mid { flex: 1; min-width: 0; padding: 0 8px; }
   .tx .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tx .s { font-size: 12px; color: var(--sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tx .a { font-weight: 600; white-space: nowrap; }
+  .tx .a { font-weight: 600; white-space: nowrap; text-align: right; }
+  .tx .a small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--sub); }
   .tx .c.chk { color: var(--accent); font-weight: 700; }
   .badge { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--soft); color: var(--accent); margin-left: 4px; vertical-align: 1px; }
 
@@ -390,6 +391,7 @@ var SPLASH = (function () {
     <div class="fr"><label>내용</label><input id="fMerchant" placeholder="예: 이마트" autocomplete="off"></div>
     <div class="sug" id="sug"></div>
     <div class="fr" id="rMonths"><label>할부</label><select id="fMonths"></select></div>
+    <div class="muted" id="instNote" style="padding:10px 14px;display:none"></div>
     <div class="fr"><label>메모</label><input id="fMemo" placeholder="선택" autocomplete="off"></div>
     <div class="muted" id="autoNote" style="padding:12px 14px;display:none">카드 알림으로 자동 기록된 내역이라 날짜·금액·자산은 바꿀 수 없어요. 분류·내용·메모는 고칠 수 있어요.</div>
   </div>
@@ -408,7 +410,7 @@ var SPLASH = (function () {
 <script type="text/x-app">
 performance.mark('app');
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = 'ea5e6086ad';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = 'eeafafb6c5';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -627,25 +629,53 @@ function shiftMonth(n) {
   var p = st.month.split('-'); var d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
   st.month = d.getFullYear() + '-' + pad(d.getMonth() + 1); st.selDay = ''; render(); fade('main');
 }
-function addMonthsStr(s, n) {
-  var p = s.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1 + n, Number(p[2]));
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-/* 카드 결제분: 이용기간 안의 건, 할부는 해당 회차만 (서버 billFor_와 같은 규칙) */
+/* 카드 결제분: 이용기간 안의 건, 할부는 그 달 회차만 */
 function billItems(card, start, end) {
-  var out = [], sum = 0;
-  ((st.all && st.all.items) || []).forEach(function (t) {
-    if (t.card !== card || isInc(t)) return;
-    var m = Number(t.months) || 1;
-    for (var k = 0; k < m; k++) {
-      if (t.date >= addMonthsStr(start, -k) && t.date <= addMonthsStr(end, -k)) {
-        var part = Math.round(t.amount / m), c = {}; for (var key in t) c[key] = t[key];
-        if (m > 1) { c.amount = part; c.memo = (k + 1) + '/' + m + '회차 (총 ' + won(t.amount) + ')' + (t.memo ? ' · ' + t.memo : ''); c.months = 1; }
-        out.push(c); sum += part; break;
-      }
-    }
+  var out = (st.view || []).filter(function (t) { return t.card === card && !isInc(t) && t.date >= start && t.date <= end; });
+  return { list: out, sum: out.reduce(function (a, t) { return a + t.amount; }, 0) };
+}
+/* ---------- 할부: 저장은 한 건, 화면에는 달마다 그 달에 나갈 금액으로 (서버 splitTx_와 같은 규칙) ---------- */
+function unitOf(card) { var u = 100; ((st.all && st.all.cards) || []).forEach(function (c) { if (c.card === card && c.unit) u = c.unit; }); return u; }
+/* 끝수는 첫 달에 (신한: 1,012,000원 3개월 → 337,400 + 337,300 + 337,300) */
+function instParts(amount, months, unit) {
+  var a = Math.abs(Math.round(amount)), base = Math.floor(a / months / unit) * unit || Math.floor(a / months), out = [a - base * (months - 1)];
+  while (out.length < months) out.push(base);
+  return out.map(function (x) { return amount < 0 ? -x : x; });
+}
+function instDate(s, n) {   // n달 뒤 같은 날 (31일이 없는 달은 말일)
+  var m = addMonth(s.slice(0, 7), n), last = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
+  return m + '-' + pad(Math.min(Number(s.slice(8, 10)), last));
+}
+function splitAll(items) {
+  var inst = items.filter(function (t) { return t.months > 1 && !isInc(t) && t.amount > 0; }), gone = {}, back = {}, out = [];
+  if (!inst.length) return items;
+  var copy = function (t, o) { var c = {}, k; for (k in t) c[k] = t[k]; for (k in o) c[k] = o[k]; return c; };
+  // 할부를 취소하면 취소한 날까지의 회차만 돌려받고, 뒤의 회차는 없어짐
+  items.forEach(function (c) {
+    if (c.type !== '취소') return;
+    var org = null; inst.forEach(function (o) { if (!gone[o.id] && o.type === '승인' && o.card === c.card && o.amount === -c.amount && o.date <= c.date && (!org || o.date > org.date)) org = o; });
+    if (org) { gone[org.id] = c.date; back[c.id] = org; }
   });
-  return { list: out, sum: sum };
+  items.forEach(function (t) {
+    var org = back[t.id], src = org || t, paid = 0;
+    if (isInc(t) || !(src.months > 1)) { out.push(t); return; }
+    instParts(src.amount, src.months, unitOf(src.card)).forEach(function (amt, k) {
+      var d = instDate(src.date, k);
+      if (org) { if (d <= t.date) paid += amt; return; }
+      if (gone[t.id] && d > gone[t.id]) return;
+      out.push(copy(t, { amount: amt, date: d, inst: (k + 1) + '/' + t.months, full: t.amount, from: k ? t.date : '' }));
+    });
+    if (org) out.push(copy(t, { amount: -paid, inst: '취소', full: t.amount, from: '' }));
+  });
+  return out.map(function (t, i) { return [t, i]; }).sort(function (a, b) { var x = a[0].date + a[0].time, y = b[0].date + b[0].time; return x < y ? 1 : x > y ? -1 : a[1] - b[1]; }).map(function (p) { return p[0]; });
+}
+/* 입력·수정 화면의 할부 안내 */
+function showInst() {
+  var m = Number($('fMonths').value) || 1, n = amtValue($('fAmount').value).n, el = $('instNote');
+  if (m < 2 || !n || f.kind === '수입') { el.style.display = 'none'; return; }
+  var p = instParts(n, m, unitOf(f.card));
+  el.textContent = (p[0] === p[1] ? '매달 ' + fmt(p[1]) + '원씩' : '첫 달 ' + fmt(p[0]) + '원, 다음 달부터 ' + fmt(p[1]) + '원씩') + ' ' + m + '번 나가요. 목록·통계에는 달마다 나눠서 보여요.';
+  el.style.display = '';
 }
 function blocks(items) {
   var gb = groupByDay(items);
@@ -678,7 +708,7 @@ function renderList() {
   var s = st.list; if (!s) return;
   var d = st.data, mp = d.month.split('-'), ml = Number(mp[1]) + '월', html = '', title = '';
   if (s.kind === 'cat') {
-    var cm = s.month || d.month, all = (st.all && st.all.items) || [];
+    var cm = s.month || d.month, all = st.view || [];
     var mine = all.filter(function (t) { return !isInc(t) && (s.cats ? s.cats.indexOf(t.category) >= 0 : t.category === s.v); });
     var months = [0, 1, 2, 3, 4, 5].map(function (k) { return addMonth(cm, k - 5); });
     var vals = months.map(function (m) { return mine.reduce(function (a, t) { return a + (t.date.slice(0, 7) === m ? t.amount : 0); }, 0); });
@@ -709,7 +739,8 @@ function renderList() {
 /* 화면에서 바로 계산 (서버 왕복 없이 월 이동) */
 function monthData() {
   var a = st.all || { items: [], cards: [], updated: '' };
-  var items = a.items.filter(function (t) { return t.date.slice(0, 7) === st.month; });
+  st.view = splitAll(a.items);
+  var items = st.view.filter(function (t) { return t.date.slice(0, 7) === st.month; });
   var d = { month: st.month, items: items, recent: a.items.slice(0, 8), total: 0, income: 0, byPerson: {}, byCategory: {}, updated: a.updated };
   var byMethod = {};
   items.forEach(function (t) {
@@ -751,10 +782,10 @@ function shopCats(t) {
 
 /* ---------- 목록 ---------- */
 function txRow(t) {
-  var sub = [t.card, t.person].concat(t.months > 1 ? [t.months + '개월'] : []).join(' · ') + (t.memo ? ' · ' + t.memo : '');
+  var sub = [t.card, t.person].concat(t.inst || t.months > 1 ? [(t.from ? Number(t.from.slice(5, 7)) + '/' + Number(t.from.slice(8)) + ' ' : '') + '총 ' + won(t.inst ? t.full : t.amount)] : []).join(' · ') + (t.memo ? ' · ' + t.memo : '');
   var auto = t.type === '승인' || t.type === '취소';
   return '<div class="tx" data-id="' + esc(t.id) + '"><div class="c' + (t.category === UNSORTED ? ' chk' : '') + '">' + esc(t.category) + '</div><div class="mid"><div class="m">' + esc(t.merchant) +
-    (auto ? '<span class="badge">자동</span>' : '') + '</div><div class="s">' + esc(sub) + '</div></div><div class="a num ' + (isInc(t) ? 'inc' : 'exp') + '">' + won(t.amount) + '</div></div>';
+    (auto ? '<span class="badge">자동</span>' : '') + '</div><div class="s">' + esc(sub) + '</div></div><div class="a num ' + (isInc(t) ? 'inc' : 'exp') + '">' + won(t.amount) + (t.inst ? '<small>할부 ' + t.inst + '</small>' : t.months > 1 && !isInc(t) ? '<small>할부 ' + t.months + '개월</small>' : '') + '</div></div>';
 }
 function groupByDay(items) {
   var g = {}, order = [];
@@ -846,7 +877,7 @@ function refreshForm() {
   $('vCard').textContent = f.card || '선택'; $('vCard').className = 'val' + (f.card ? '' : ' ph');
   $('vPerson').textContent = f.person;
   $('pSave').className = 'save' + (f.kind === '수입' ? ' incm' : ''); $('pUpdate').className = 'save' + (f.kind === '수입' ? ' incm' : '');
-  $('rMonths').style.display = f.kind === '수입' ? 'none' : '';
+  $('rMonths').style.display = f.kind === '수입' ? 'none' : ''; showInst();
   picker('pkCat', cats(), f.cat, function (v) { f.cat = v; if (!f.card) $('pkCard').className = 'picker on'; }, f.first, f.kind === '수입' ? 'income' : 'expense');
   picker('pkCard', CONF.methods, f.card, function (v) { f.card = v; }, null, 'method');
   picker('pkPerson', CONF.people, f.person, function (v) { f.person = v; try { localStorage.setItem('gb_person', v); } catch (e) {} });
@@ -891,7 +922,7 @@ function finder(q) {
   var res = ws.map(function (w) { return new RegExp(wordRe(w)); }), top = new RegExp('^' + wordRe(ws[0]));
   var money = /^[\d,]{3,}원?$/.test(q.trim()) ? Number(q.replace(/[^\d]/g, '')) : null;
   return {
-    test: function (fields, t) { var h = fields.map(norm).join('|'); return res.every(function (r) { return r.test(h); }) || (money != null && t != null && Math.abs(t.amount) === money); },
+    test: function (fields, t) { var h = fields.map(norm).join('|'); return res.every(function (r) { return r.test(h); }) || (money != null && t != null && (Math.abs(t.amount) === money || (t.months > 1 && instParts(t.amount, t.months, unitOf(t.card)).indexOf(money) >= 0))); },
     starts: function (v) { return top.test(norm(v)); }
   };
 }
@@ -1155,7 +1186,7 @@ function showCalc() {
   v.textContent = r.err || (r.calc ? '= ' + fmt(r.n) : ''); v.className = 'res num' + (r.err ? ' bad' : '');
   a.className = 'amt num' + (a.value.length > 17 ? ' long' : '');
 }
-function setAmt(s) { $('fAmount').value = s; showCalc(); }
+function setAmt(s) { $('fAmount').value = s; showCalc(); showInst(); }
 /* 계산식을 결과 숫자로 바꿈 */
 function doCalc() { var r = amtValue($('fAmount').value); if (r.calc && !r.err) setAmt(fmt(r.n)); return r; }
 /* 정리하면서 쉼표가 늘거나 줄어도 커서는 보던 글자 뒤에 그대로 */
@@ -1211,6 +1242,7 @@ $('cpList').onclick = function (e) {
   copyFrom(t, $('fDate').value || today());
 };
 $('pClose').onclick = closePage;
+$('fMonths').addEventListener('change', showInst); $('fAmount').addEventListener('input', showInst);
 $('fOpen').onclick = openFind;
 $('fdClose').onclick = closeFind;
 $('fdQ').oninput = function () { st.more = 100; drawFind(); $('fdBody').scrollTop = 0; };
@@ -1291,7 +1323,8 @@ $('pUpdate').onclick = function () {
 };
 $('pDel').onclick = function () {
   var t = f.edit; if (!t) return;
-  if (!confirm(t.type === '승인' || t.type === '취소' ? '가계부에서 뺄까요?' : '삭제할까요?')) return;
+  var all = t.months > 1 ? '할부 ' + t.months + '개월 전체예요. ' : '';
+  if (!confirm(all + (t.type === '승인' || t.type === '취소' ? '가계부에서 뺄까요?' : '삭제할까요?'))) return;
   st.all.items = st.all.items.filter(function (x) { return x.id !== t.id; });
   closePage(); toast('처리했어요'); render();
   write('remove', { id: t.id });
