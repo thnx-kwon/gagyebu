@@ -176,6 +176,11 @@
   .picker button.on { background: var(--soft); color: var(--accent); font-weight: 700; }
   .picker .ptop { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 14px; }
   .picker .ptop button { padding: 9px 12px; font-size: 14px; color: var(--accent); }
+  /* 당겨서 새로고침 (아이폰 홈 화면 앱) */
+  #ptr { position: fixed; left: 50%; top: env(safe-area-inset-top); width: 42px; height: 42px; margin-left: -21px; border-radius: 50%; background: var(--card); color: var(--sub); box-shadow: 0 2px 10px rgba(0,0,0,.25); display: none; align-items: center; justify-content: center; z-index: 20; pointer-events: none; }
+  #ptr.on { display: flex; } #ptr.go { color: var(--accent); }
+  #ptr.spin svg { animation: ptrSpin .8s linear infinite; }
+  @keyframes ptrSpin { to { transform: rotate(360deg); } }
   /* 검색·자동완성 */
   #find { z-index: 26; }
   #find .lbody { flex: 1; overflow-y: auto; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
@@ -397,12 +402,13 @@ var SPLASH = (function () {
   <div class="kind" id="eKind"><button type="button" data-e="expense">지출 분류</button><button type="button" data-e="income">수입 분류</button><button type="button" data-e="method">자산</button></div>
   <div class="lbody" id="eBody"></div>
 </div>
+<div id="ptr" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3v4.5h-4.5"/></svg></div>
 <div class="toast" id="toast"></div>
 
 <script type="text/x-app">
 performance.mark('app');
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = '7692a43022';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = 'ea5e6086ad';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -910,14 +916,15 @@ function drawFind() {
 
 /* 내용 칸 자동완성: 치는 대로 지난 내역의 이름을 보여 주고, 누르면 비어 있는 칸(분류·자산·금액)까지 채움 */
 function suggest(q) {
-  var fi = finder(q), by = {}, out = [], inc = f.kind === '수입'; if (!fi) return out;
+  var fi = finder(q), by = {}, out = [], inc = f.kind === '수입', now = Date.parse(today()); if (!fi) return out;
   ((st.all && st.all.items) || []).forEach(function (t, i) {
     if (t.type === '취소' || isInc(t) !== inc || t.merchant === '(내용 없음)' || (f.edit && f.edit.id === t.id) || !fi.test([t.merchant, t.shop])) return;
     var k = norm(t.merchant), mine = t.person === f.person, o = by[k];
-    if (!o) { o = by[k] = { t: t, i: i, mine: mine, s: fi.starts(t.merchant) || fi.starts(t.shop) ? 0 : 1 }; out.push(o); }
+    if (!o) { o = by[k] = { t: t, i: i, mine: mine, s: fi.starts(t.merchant) || fi.starts(t.shop) ? 0 : 1, w: 0 }; out.push(o); }
     else if (mine && !o.mine) { o.t = t; o.i = i; o.mine = true; }   // 같은 이름이면 내가 쓴 것으로
+    o.w += (mine ? 1 : 0.5) / (1 + Math.max(0, now - Date.parse(t.date)) / 7776000000);   // 자주 쓸수록, 최근일수록 높음 (석 달 지나면 절반)
   });
-  return out.sort(function (a, b) { return a.s - b.s || b.mine - a.mine || a.i - b.i; }).slice(0, 6).map(function (o) { return o.t; });
+  return out.sort(function (a, b) { return a.s - b.s || b.w - a.w || a.i - b.i; }).slice(0, 6).map(function (o) { return o.t; });
 }
 function drawSug() {
   var q = $('fMerchant').value, l = f.sg = suggest(q);
@@ -1339,6 +1346,33 @@ function goTab(t) {
     reset(!(to && far)); if (to && far) goTab(to);
   }, { passive: true });
   m.addEventListener('touchcancel', function () { reset(true); }, { passive: true });
+})();
+/* 당겨서 새로고침: 아이폰은 홈 화면에 추가한 앱에 이 기능이 없어서 직접 만듦.
+   안드로이드와 사파리는 원래 있으므로 여기선 아무것도 안 함 (두 번 새로고침되지 않게) */
+(function () {
+  if (navigator.standalone !== true) return;
+  var FAR = 90, el = $('ptr'), x = 0, y = 0, dy = 0, on = false, busy = false;
+  function off() { on = false; dy = 0; el.className = ''; el.style.transform = ''; }
+  document.addEventListener('touchstart', function (e) {
+    if (busy) return; off();
+    if (e.touches.length > 1 || window.scrollY > 0 || document.querySelector('.page.on') || document.getElementById('splash')) return;
+    on = true; x = e.touches[0].clientX; y = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!on || busy) return;
+    var t = e.touches[0], dx = Math.abs(t.clientX - x); dy = t.clientY - y;
+    if (e.touches.length > 1 || window.scrollY > 0 || dy < -8 || (dy < 24 && dx > 12)) { off(); return; }   // 스크롤이거나 옆으로 미는 중
+    if (dy < 24) { el.className = ''; return; }
+    el.className = dy >= FAR ? 'on go' : 'on';
+    el.style.transform = 'translateY(' + Math.round(Math.min(dy, 150) * 0.55) + 'px)'; el.style.opacity = Math.min(1, dy / FAR).toFixed(2);
+    el.firstChild.style.transform = 'rotate(' + Math.round(Math.min(dy, FAR) * 3) + 'deg)';
+  }, { passive: true });
+  document.addEventListener('touchend', function () {
+    if (!on || busy) return;
+    if (dy < FAR) { off(); return; }
+    busy = true; el.className = 'on go spin'; setTimeout(function () { location.reload(); }, 60);
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () { if (!busy) off(); }, { passive: true });
 })();
 document.addEventListener('click', function (e) {
   var le = e.target.closest('[data-lists]'); if (le) { openLists(le.getAttribute('data-lists')); return; }
