@@ -32,7 +32,8 @@
 
   /* 상단 */
   .top { position: sticky; top: 0; z-index: 5; background: var(--head); border-bottom: 1px solid var(--line); }
-  .monthbar { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 12px 0 6px; }
+  .monthbar .fo { position: absolute; right: 6px; top: 50%; margin-top: -20px; width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
+  .monthbar { position: relative; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 12px 0 6px; }
   .monthbar b { font-size: 18px; min-width: 120px; text-align: center; }
   .monthbar button { border: 0; background: none; color: var(--ink); font-size: 22px; padding: 2px 10px; }
   .tabs { display: flex; }
@@ -173,6 +174,38 @@
   .picker button { border: 0; background: var(--card); color: var(--ink); padding: 15px 4px; font-size: 14px; }
   .picker .plab { grid-column: 1 / -1; padding: 12px 14px 6px; font-size: 12px; color: var(--sub); background: var(--card); }
   .picker button.on { background: var(--soft); color: var(--accent); font-weight: 700; }
+  .picker .ptop { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 14px; }
+  .picker .ptop button { padding: 9px 12px; font-size: 14px; color: var(--accent); }
+  /* 검색·자동완성 */
+  #find { z-index: 26; }
+  #find .lbody { flex: 1; overflow-y: auto; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  #find .pagehead input { flex: 1; min-width: 0; margin-left: 8px; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 16px; font-family: inherit; outline: none; -webkit-appearance: none; }
+  .sug { display: none; background: var(--soft); border-bottom: 1px solid var(--line); }
+  .sug.on { display: block; }
+  .sug .cpr:first-child { border-top: 0; }
+  .form.typing { padding-bottom: 60vh; }   /* 자판에 가리지 않게 올릴 자리 */
+  /* 분류·자산 편집 */
+  #lists { z-index: 35; }
+  #lists .lbody { flex: 1; overflow-y: auto; padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .er { display: flex; align-items: stretch; background: var(--card); border-bottom: 1px solid var(--line); }
+  .er .en { flex: 1; min-width: 0; padding: 13px 14px; border: 0; background: none; color: var(--ink); font-size: 16px; font-family: inherit; text-align: left; }
+  .er .en small { margin-left: 8px; font-size: 12px; color: var(--sub); }
+  .er .eh { width: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--sub); font-size: 20px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .er.drag { background: var(--soft); position: relative; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .er.open { border-bottom: 0; }
+  .ep { padding: 4px 14px 14px; background: var(--card); border-bottom: 8px solid var(--bg); }
+  .ep .el { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .ep .el > label { width: 56px; flex-shrink: 0; color: var(--sub); font-size: 14px; }
+  .ep input { flex: 1; min-width: 0; padding: 11px 12px; border: 0; border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 16px; font-family: inherit; outline: none; -webkit-appearance: none; }
+  .ep button { padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--ink); font-size: 15px; font-family: inherit; white-space: nowrap; }
+  .ep button.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .ep button.go { flex: 1; border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
+  .ep button.go.bad { background: var(--exp); }
+  .ep button.bad:not(.go) { color: var(--exp); }
+  .ep button:disabled { opacity: .5; }
+  .ep p { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--sub); }
+  .ep p.ask { color: var(--ink); }
+  .lk { display: block; margin: 12px auto 0; padding: 10px 16px; border: 0; background: none; color: var(--accent); font-size: 14px; font-family: inherit; }
   .actions { display: flex; gap: 8px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
   .actions button { flex: 1; padding: 15px; border-radius: 10px; border: 0; font-size: 16px; font-weight: 700; }
   .actions .save { background: var(--exp); color: #fff; flex: 2; }
@@ -295,7 +328,7 @@ var SPLASH = (function () {
 })();
 </script>
 <div class="top">
-  <div class="monthbar"><button id="prev">‹</button><b id="mlabel"></b><button id="next">›</button></div>
+  <div class="monthbar"><button id="prev">‹</button><b id="mlabel"></b><button id="next">›</button><button id="fOpen" class="fo" aria-label="지난 내역 검색"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></div>
   <div class="tabs" id="tabs">
     <button data-tab="daily" class="on">일일</button>
     <button data-tab="calendar">달력</button>
@@ -314,10 +347,10 @@ var SPLASH = (function () {
   <section id="daily" class="on"><div class="empty">불러오는 중…</div></section>
   <section id="calendar"><div class="cal" id="cal"></div><div id="calDay"></div></section>
   <section id="stats">
-    <div class="box"><h3>분류별 지출</h3><div id="pie"></div><div id="byCat"></div></div>
+    <div class="box"><h3>분류별 지출</h3><div id="pie"></div><div id="byCat"></div><button type="button" class="lk" data-lists="expense">분류 편집</button></div>
     <div class="box"><h3>사람별 지출</h3><div id="byPerson"></div></div>
   </section>
-  <section id="cards"><div class="box" id="bills"></div><div class="muted" id="updated" style="text-align:center;margin:12px 0"></div></section>
+  <section id="cards"><div class="box" id="bills"></div><button type="button" class="lk" data-lists="method">카드·자산 편집</button><div class="muted" id="updated" style="text-align:center;margin:12px 0"></div></section>
 </main>
 
 <button class="fab" id="fab">＋</button>
@@ -326,6 +359,12 @@ var SPLASH = (function () {
 <div class="page" id="list">
   <div class="pagehead"><button id="lClose">닫기</button><b id="lTitle"></b><span style="width:52px"></span></div>
   <div class="lbody" id="lBody"></div>
+</div>
+
+<!-- 검색 화면 -->
+<div class="page" id="find">
+  <div class="pagehead"><input id="fdQ" type="search" placeholder="가게·내용·분류·메모·금액" autocomplete="off" enterkeyhint="search"><button id="fdClose">닫기</button></div>
+  <div class="lbody" id="fdBody"></div>
 </div>
 
 <!-- 입력/수정 화면 -->
@@ -344,6 +383,7 @@ var SPLASH = (function () {
     <div class="fr" data-pick="person"><label>누가</label><div class="val" id="vPerson"></div></div>
     <div class="picker" id="pkPerson"></div>
     <div class="fr"><label>내용</label><input id="fMerchant" placeholder="예: 이마트" autocomplete="off"></div>
+    <div class="sug" id="sug"></div>
     <div class="fr" id="rMonths"><label>할부</label><select id="fMonths"></select></div>
     <div class="fr"><label>메모</label><input id="fMemo" placeholder="선택" autocomplete="off"></div>
     <div class="muted" id="autoNote" style="padding:12px 14px;display:none">카드 알림으로 자동 기록된 내역이라 날짜·금액·자산은 바꿀 수 없어요. 분류·내용·메모는 고칠 수 있어요.</div>
@@ -351,12 +391,18 @@ var SPLASH = (function () {
   <div class="actions" id="actNew"><button class="save" id="pSave">저장하기</button><button class="more" id="pMore">계속 입력</button></div>
   <div class="actions" id="actEdit" style="display:none"><button class="del" id="pDel">삭제</button><button class="more" id="pCopy">복사</button><button class="save" id="pUpdate">수정</button></div>
 </div>
+<!-- 분류·자산 편집 화면 -->
+<div class="page" id="lists">
+  <div class="pagehead"><button id="eClose">닫기</button><b>분류·자산 편집</b><button id="eAdd">추가</button></div>
+  <div class="kind" id="eKind"><button type="button" data-e="expense">지출 분류</button><button type="button" data-e="income">수입 분류</button><button type="button" data-e="method">자산</button></div>
+  <div class="lbody" id="eBody"></div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script type="text/x-app">
 performance.mark('app');
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = 'd651a77ab5';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = '7692a43022';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -457,6 +503,9 @@ window.addEventListener('offline', function () { showNet(true); });
 window.addEventListener('online', function () { showNet(false); flush(); });
 
 /* ---------- 보낼 내역함: 폰에 먼저 저장하고, 연결되면 순서대로 올림 ---------- */
+/* 분류·자산 편집 화면 상태. open: 펼친 이름(null이면 없음, ''이면 새로 추가) */
+var LISTS = { expense: { key: 'categories', name: '지출 분류' }, income: { key: 'incomeCategories', name: '수입 분류' }, method: { key: 'methods', name: '자산' } };
+var ed = { kind: 'expense', open: null, ask: '', v: {}, n: {}, busy: false, sending: false, next: null, drag: false };
 var OUTBOX = 'gb_outbox_v1';
 var outboxMem = null;
 function outbox() {
@@ -558,12 +607,13 @@ function load() {
   if (!st.all) $('main').className = 'loading';
   var seq = sentSeq;
   call('all', { rev: st.all && st.all.rev }, function (d) {
-    if (seq !== sentSeq) return;   // 불러오는 사이에 올라간 게 있음 → 뒤따르는 새 불러오기를 씀
+    if (seq !== sentSeq || ed.sending) return;   // 불러오는 사이에 올라간 게 있음 → 뒤따르는 새 불러오기를 씀
     if (d.same) { $('main').className = ''; showNet(false); if (outbox().length) flush(); return; }   // 바뀐 것 없음
     setConf(d.conf); $('main').className = ''; showNet(false);
     try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {}
     st.all = applyOutbox(d);
     render(); SPLASH.ready();
+    if (isOn('lists') && ed.open === null && !ed.drag) drawLists();
     if (outbox().length) flush();
   });
 }
@@ -600,7 +650,9 @@ function isOn(id) { return $(id).className.indexOf('on') >= 0; }
 function pushNav(name) { try { history.pushState({ gb: name }, ''); } catch (e) {} }
 function navTop() { return history.state && history.state.gb; }
 window.addEventListener('popstate', function () {
+  if (isOn('lists')) { closeListsRaw(); return; }
   if (isOn('page')) { closePageRaw(); return; }
+  if (isOn('find')) { hidePage('find'); return; }
   if (isOn('list')) { closeListRaw(); return; }
   if (st.tab !== 'daily') showTab('daily', true);
 });
@@ -752,12 +804,12 @@ function render() {
   // 카드
   $('bills').innerHTML = d.cards.map(function (c) {
     if (!c.payDay) return '<div class="stat tap" data-card="' + esc(c.card) + '"><div class="row"><span><b>' + esc(c.card) + '</b> <span class="muted">' + esc(c.owner) + '</span></span><b class="num">' + won(c.monthUse) + '</b></div>' +
-      '<div class="muted">결제일 미설정 · 이 달 사용액 (시트 \'카드설정\'에서 결제일 입력)</div></div>';
+      '<div class="muted">결제일 미설정 · 이 달 사용액 (아래 편집에서 결제일을 적으면 결제 예정액이 나와요)</div></div>';
     return '<div class="stat tap" data-card="' + esc(c.card) + '"><div class="row"><span><b>' + esc(c.card) + '</b> <span class="muted">' + esc(c.owner) + '</span><span class="dday' + (c.dday <= 3 ? ' soon' : '') + '">' + (c.dday === 0 ? '오늘' : 'D-' + c.dday) + '</span></span>' +
       '<b class="num">' + won(c.bill) + '</b></div><div class="muted">' + esc(c.payDate) + ' 결제 예정 · 이용기간 ' + esc(c.period) + (c.periodKnown ? '' : ' (추정)') + '<br>다음 달 결제분 지금까지 ' + won(c.nextBill) + '</div></div>';
   }).join('');
   $('updated').textContent = d.updated + ' 기준 · 카드 알림 기반 추정치예요';
-  renderList();
+  renderList(); if (isOn('find')) drawFind();
 }
 
 var TABS = ['daily', 'calendar', 'stats', 'cards'];
@@ -772,13 +824,14 @@ function showTab(tab, instant) {
 
 /* ---------- 입력 화면 ---------- */
 function cats() { return f.kind === '수입' ? CONF.incomeCategories : CONF.categories; }
-function picker(id, list, cur, onPick, first) {
+function picker(id, list, cur, onPick, first, edit) {
   var el = $(id);
   var btn = function (v) { return '<button type="button" class="' + (v === cur ? 'on' : '') + '" data-v="' + esc(v) + '">' + esc(v) + '</button>'; };
+  var top = function (s) { return edit ? '<div class="plab ptop"><span>' + s + '</span><button type="button" data-lists="' + edit + '">편집</button></div>' : '<div class="plab">' + s + '</div>'; };
   el.innerHTML = first && first.length
-    ? '<div class="plab">이 가게에서 자주 쓴 분류</div>' + first.map(btn).join('') + '<div class="plab">다른 분류</div>' + list.filter(function (v) { return first.indexOf(v) < 0; }).map(btn).join('')
-    : list.map(btn).join('');
-  el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; onPick(b.getAttribute('data-v')); el.className = 'picker'; refreshForm(); };
+    ? top('이 가게에서 자주 쓴 분류') + first.map(btn).join('') + '<div class="plab">다른 분류</div>' + list.filter(function (v) { return first.indexOf(v) < 0; }).map(btn).join('')
+    : (edit ? top(LISTS[edit].name) : '') + list.map(btn).join('');
+  el.onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; onPick(b.getAttribute('data-v')); el.className = 'picker'; refreshForm(); };
 }
 function refreshForm() {
   $('pTitle').textContent = f.edit ? '내역 수정' : f.copy ? f.kind + ' 복사' : f.kind;
@@ -788,13 +841,13 @@ function refreshForm() {
   $('vPerson').textContent = f.person;
   $('pSave').className = 'save' + (f.kind === '수입' ? ' incm' : ''); $('pUpdate').className = 'save' + (f.kind === '수입' ? ' incm' : '');
   $('rMonths').style.display = f.kind === '수입' ? 'none' : '';
-  picker('pkCat', cats(), f.cat, function (v) { f.cat = v; if (!f.card) $('pkCard').className = 'picker on'; }, f.first);
-  picker('pkCard', CONF.methods, f.card, function (v) { f.card = v; });
+  picker('pkCat', cats(), f.cat, function (v) { f.cat = v; if (!f.card) $('pkCard').className = 'picker on'; }, f.first, f.kind === '수입' ? 'income' : 'expense');
+  picker('pkCard', CONF.methods, f.card, function (v) { f.card = v; }, null, 'method');
   picker('pkPerson', CONF.people, f.person, function (v) { f.person = v; try { localStorage.setItem('gb_person', v); } catch (e) {} });
 }
 /* 입력칸을 '새로 추가' 상태로 (수정 화면에서 잠겨 있던 칸도 풀기) */
 function newForm() {
-  f.edit = null; closeCopy(); $('pOrig').style.display = 'none';
+  f.edit = null; closeCopy(); hideSug(); $('pOrig').style.display = 'none';
   ['rDate', 'rAmt', 'rCard', 'rMonths'].forEach(function (id) { $(id).className = 'fr'; });
   $('rCalc').style.display = ''; document.querySelector('.kind').style.display = ''; $('pCopyOld').style.display = ''; $('autoNote').style.display = 'none';
   $('actNew').style.display = ''; $('actEdit').style.display = 'none';
@@ -808,12 +861,93 @@ function copyFrom(t, date) {
   if (!f.cat) $('pkCat').className = 'picker on';
 }
 function closeCopy() { $('cpBox').className = 'cpbox'; $('pCopyOld').className = 'cpb'; $('cpQ').value = ''; f.cl = []; }
+/* ---------- 찾기: 띄어쓰기·대소문자 무시, 초성(ㅎㅇㅍㅅ)이나 쓰다 만 글자(하이ㅍ, 하잎)로도 찾음 ---------- */
+var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+var JONG = ['', 'ㄱ', 'ㄲ', 'ㄱㅅ', 'ㄴ', 'ㄴㅈ', 'ㄴㅎ', 'ㄷ', 'ㄹ', 'ㄹㄱ', 'ㄹㅁ', 'ㄹㅂ', 'ㄹㅅ', 'ㄹㅌ', 'ㄹㅍ', 'ㄹㅎ', 'ㅁ', 'ㅂ', 'ㅂㅅ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+var PAIR = { 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };   // 자판이 초성 두 개를 붙여 버린 것
+function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+function choRe(c) { var a = 0xAC00 + CHO.indexOf(c) * 588; return '[' + c + String.fromCharCode(a) + '-' + String.fromCharCode(a + 587) + ']'; }
+function wordRe(w) {
+  var cs = norm(w).replace(/[ㄳ-ㅄ]/g, function (c) { return PAIR[c] || c; }).split('');
+  return cs.map(function (c, i) {
+    if (CHO.indexOf(c) >= 0) return choRe(c);
+    var n = c.charCodeAt(0) - 0xAC00, j = n >= 0 && n < 11172 ? JONG[n % 28] : '';
+    if (i === cs.length - 1 && j) {   // 마지막 받침은 다음 글자의 초성을 치는 중일 수 있음
+      var last = j.charAt(j.length - 1), head = n - n % 28 + (j.length > 1 ? JONG.indexOf(j.charAt(0)) : 0);
+      return '(?:' + c + '|' + String.fromCharCode(0xAC00 + head) + choRe(last) + ')';
+    }
+    return c.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+  }).join('');
+}
+/* 띄어 쓴 낱말은 모두 들어 있어야 함. 찾을 말이 없으면 null */
+function finder(q) {
+  var ws = String(q || '').trim().split(/\s+/).filter(Boolean); if (!ws.length) return null;
+  var res = ws.map(function (w) { return new RegExp(wordRe(w)); }), top = new RegExp('^' + wordRe(ws[0]));
+  var money = /^[\d,]{3,}원?$/.test(q.trim()) ? Number(q.replace(/[^\d]/g, '')) : null;
+  return {
+    test: function (fields, t) { var h = fields.map(norm).join('|'); return res.every(function (r) { return r.test(h); }) || (money != null && t != null && Math.abs(t.amount) === money); },
+    starts: function (v) { return top.test(norm(v)); }
+  };
+}
+function fieldsOf(t) { return [t.merchant, t.shop, t.category, t.memo, t.card, t.person]; }
+
+/* 검색 화면 */
+function openFind() {
+  if (!st.all) { toast('불러오는 중이에요'); return; }
+  st.more = 100; $('fdQ').value = ''; drawFind();
+  if (!isOn('find')) pushNav('find'); showPage('find'); $('fdBody').scrollTop = 0; $('fdQ').focus();
+}
+function closeFind() { if (navTop() === 'find') history.back(); else hidePage('find'); }
+function drawFind() {
+  var fi = finder($('fdQ').value);
+  if (!fi) { $('fdBody').innerHTML = '<div class="empty">지금까지 쓴 내역을 모두 찾아요<br>초성만 쳐도 돼요 (예: ㅎㅇㅍㅅ)<br>찾은 내역을 누르면 복사할 수 있어요</div>'; return; }
+  var hit = st.all.items.filter(function (t) { return fi.test(fieldsOf(t), t); }), inc = 0, exp = 0;
+  hit.forEach(function (t) { if (isInc(t)) inc += t.amount; else exp += t.amount; });
+  $('fdBody').innerHTML = !hit.length ? '<div class="empty">찾는 내역이 없어요</div>'
+    : '<div class="lsum"><span class="muted">' + fmt(hit.length) + '건' + (inc ? ' · 수입 ' + won(inc) : '') + '</span>' + (exp || !inc ? '<b class="num exp">' + won(exp) + '</b>' : '<b class="num inc">' + won(inc) + '</b>') + '</div>' + blocks(hit.slice(0, st.more)) +
+      (hit.length > st.more ? '<button type="button" class="lk" id="fdMore">더 보기 (' + fmt(hit.length - st.more) + '건 남음)</button>' : '');
+}
+
+/* 내용 칸 자동완성: 치는 대로 지난 내역의 이름을 보여 주고, 누르면 비어 있는 칸(분류·자산·금액)까지 채움 */
+function suggest(q) {
+  var fi = finder(q), by = {}, out = [], inc = f.kind === '수입'; if (!fi) return out;
+  ((st.all && st.all.items) || []).forEach(function (t, i) {
+    if (t.type === '취소' || isInc(t) !== inc || t.merchant === '(내용 없음)' || (f.edit && f.edit.id === t.id) || !fi.test([t.merchant, t.shop])) return;
+    var k = norm(t.merchant), mine = t.person === f.person, o = by[k];
+    if (!o) { o = by[k] = { t: t, i: i, mine: mine, s: fi.starts(t.merchant) || fi.starts(t.shop) ? 0 : 1 }; out.push(o); }
+    else if (mine && !o.mine) { o.t = t; o.i = i; o.mine = true; }   // 같은 이름이면 내가 쓴 것으로
+  });
+  return out.sort(function (a, b) { return a.s - b.s || b.mine - a.mine || a.i - b.i; }).slice(0, 6).map(function (o) { return o.t; });
+}
+function drawSug() {
+  var q = $('fMerchant').value, l = f.sg = suggest(q);
+  if (l.length === 1 && norm(l[0].merchant) === norm(q) && f.cat && f.card) l = f.sg = [];   // 이미 다 적었음
+  if (!l.length) { hideSug(); return; }
+  $('sug').innerHTML = l.map(function (t, i) {
+    return '<button type="button" class="cpr" data-i="' + i + '"><span><b>' + esc(t.merchant) + '</b><small>' + esc([t.category, t.card, Number(t.date.slice(5, 7)) + '/' + Number(t.date.slice(8))].join(' · ')) + '</small></span><em class="num ' + (isInc(t) ? 'inc' : 'exp') + '" style="font-style:normal">' + won(t.amount) + '</em></button>';
+  }).join('');
+  $('sug').className = 'sug on'; $('form').className = 'form typing';
+  // 자판에 가리면 가린 만큼만 위로
+  var vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight, form = $('form');
+  var need = $('sug').getBoundingClientRect().bottom - bottom + 6, room = $('fMerchant').parentNode.getBoundingClientRect().top - form.getBoundingClientRect().top;
+  if (need > 0 && room > 0) form.scrollTop += Math.min(need, room);
+}
+function hideSug() { f.sg = []; $('sug').className = 'sug'; $('sug').innerHTML = ''; $('form').className = 'form'; }
+function useSug(t) {
+  $('fMerchant').blur(); $('fMerchant').value = t.merchant;   // 글자 조합이 끝난 다음에 넣어야 덧붙지 않음
+  var filled = false;
+  if (!f.cat && cats().indexOf(t.category) >= 0) { f.cat = t.category; filled = true; }
+  if (!f.card && CONF.methods.indexOf(t.card) >= 0) { f.card = t.card; filled = true; }
+  if (!$('fAmount').value && !f.edit) { setAmt(fmt(t.amount)); toast('지난 금액을 채웠어요 · 다르면 고쳐 주세요'); }
+  hideSug(); if (filled) Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; });
+  refreshForm();
+}
+
 /* 지난 내역: 내 것 먼저, 최근 순. 똑같은 건 한 번만 */
 function copyList(q) {
-  var norm = function (s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }, seen = {}, mine = [], rest = [];
-  q = norm(q);
+  var seen = {}, mine = [], rest = [], fi = finder(q);
   ((st.all && st.all.items) || []).forEach(function (t) {
-    if (t.type === '취소' || (q && norm([t.merchant, t.shop, t.category, t.memo].join(' ')).indexOf(q) < 0)) return;
+    if (t.type === '취소' || (fi && !fi.test(fieldsOf(t), t))) return;
     var k = [t.merchant, t.category, t.card, t.amount, t.person].join('|'); if (seen[k]) return; seen[k] = 1;
     (t.person === f.person ? mine : rest).push(t);
   });
@@ -837,7 +971,7 @@ function openEdit(id) {
   var t = null; ((st.all && st.all.items) || []).forEach(function (x) { if (x.id === id) t = x; });
   if (!t) return;
   var auto = t.type === '승인' || t.type === '취소';
-  closeCopy(); $('pOrig').style.display = 'none'; $('pCopyOld').style.display = 'none'; f.copy = false;
+  closeCopy(); hideSug(); $('pOrig').style.display = 'none'; $('pCopyOld').style.display = 'none'; f.copy = false;
   f.edit = t; f.first = auto ? shopCats(t) : null; f.kind = isInc(t) ? '수입' : '지출'; f.cat = t.category === UNSORTED ? '' : t.category; f.card = t.card; f.person = t.person;
   $('fDate').value = t.date; setAmt(fmt(t.amount)); $('fMerchant').value = t.merchant; $('fMemo').value = t.memo || ''; $('fMonths').value = String(t.months || 1);
   ['rDate', 'rAmt', 'rCard'].forEach(function (id) { $(id).className = 'fr' + (auto ? ' dis' : ''); });
@@ -848,8 +982,104 @@ function openEdit(id) {
   refreshForm(); if (t.category === UNSORTED) $('pkCat').className = 'picker on';   // 분류만 고르면 되게 바로 펼침
   if (!isOn('page')) pushNav('page'); showPage('page');
 }
+/* ---------- 분류·자산 편집: 추가·이름 바꾸기·합치기·지우기·순서 ---------- */
+function openLists(kind) {
+  if (!CONF || !st.all) { toast('불러오는 중이에요'); return; }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  ed.kind = kind; ed.open = null; ed.ask = ''; drawLists();
+  if (!isOn('lists')) pushNav('lists'); showPage('lists'); $('eBody').scrollTop = 0;
+}
+function closeLists() { if (navTop() === 'lists') history.back(); else closeListsRaw(); }
+function closeListsRaw() { hidePage('lists'); ed.open = null; ed.ask = ''; }
+function names() { return CONF[LISTS[ed.kind].key]; }
+function cardOf(n) { var c = null; if (ed.kind === 'method') ((st.all && st.all.cards) || []).forEach(function (x) { if (x.card === n) c = x; }); return c; }
+function inList(t, kind) { return kind === 'method' ? t.card : isInc(t) === (kind === 'income') ? t.category : null; }
+function drawLists() {
+  Array.prototype.forEach.call(document.querySelectorAll('#eKind [data-e]'), function (b) { b.className = b.getAttribute('data-e') === ed.kind ? 'inc on' : ''; });
+  ed.n = {}; ((st.all && st.all.items) || []).forEach(function (t) { var v = inList(t, ed.kind); if (v != null) ed.n[v] = (ed.n[v] || 0) + 1; });
+  $('eBody').innerHTML = (ed.open === '' ? editBox('') : '') + names().map(function (n) {
+    var c = cardOf(n), info = [];
+    if (c) { info.push(c.owner); if (c.payDay) info.push('매달 ' + c.payDay + '일 결제'); }
+    info.push(fmt(ed.n[n] || 0) + '건');
+    return '<div class="er' + (ed.open === n ? ' open' : '') + '" data-n="' + esc(n) + '"><button type="button" class="en">' + esc(n) + '<small>' + esc(info.join(' · ')) + '</small></button><span class="eh" title="끌어서 순서 바꾸기">≡</span></div>' +
+      (ed.open === n ? editBox(n) : '');
+  }).join('');
+}
+/* 고치는 칸. n이 ''이면 새로 추가 */
+function editBox(n) {
+  var c = cardOf(n), v = ed.v, off = ed.busy ? ' disabled' : '', cnt = ed.n[n] || 0;
+  if (ed.ask) {
+    var msg = ed.ask === 'merge' ? '‘' + v.to + '’은(는) 이미 있는 이름이에요. ‘' + n + '’ ' + fmt(cnt) + '건을 ‘' + v.to + '’ 쪽으로 합칠까요? 합친 뒤에는 다시 나눌 수 없어요.'
+      : '‘' + n + '’을(를) 지울까요?' + (cnt ? ' 지난 내역 ' + fmt(cnt) + '건은 그대로 남고, 새로 고를 때만 안 보여요.' : '') + (c && c.payDay ? ' 카드 탭의 결제 예정 금액도 없어져요.' : '');
+    return '<div class="ep"><p class="ask">' + esc(msg) + '</p><div class="el"><button type="button" data-do="back"' + off + '>취소</button><button type="button" class="go bad" data-do="' + ed.ask + '"' + off + '>' + (ed.busy ? '바꾸는 중…' : ed.ask === 'merge' ? '합치기' : '지우기') + '</button></div></div>';
+  }
+  return '<div class="ep"><div class="el"><label>이름</label><input id="eName" maxlength="20" autocomplete="off" placeholder="' + (ed.kind === 'method' ? '예: 우리카드, 비상금 통장' : '예: 반려동물') + '" value="' + esc(v.to) + '"></div>' +
+    (ed.kind === 'method' ? '<div class="el"><label>결제일</label><input id="eDay" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="신용카드만 (1~31)" value="' + esc(v.day) + '"></div>' +
+      '<div class="el"><label>누구 것</label>' + CONF.people.map(function (p) { return '<button type="button" data-own="' + esc(p) + '"' + (p === v.owner ? ' class="on"' : '') + '>' + esc(p) + '</button>'; }).join('') + '</div>' : '') +
+    (c && c.auto ? '<p>알림으로 자동 기록되는 카드예요. 이름을 바꿔도 계속 기록되고 지난 내역도 같이 바뀌어요.</p>' : n && cnt ? '<p>이름을 바꾸면 지난 내역 ' + fmt(cnt) + '건도 같이 바뀌어요.</p>' : '') +
+    '<div class="el">' + (n ? (c && c.auto ? '' : '<button type="button" class="bad" data-do="askdel"' + off + '>지우기</button>') + (names()[0] !== n ? '<button type="button" data-do="top"' + off + '>맨 위로</button>' : '') : '<button type="button" data-do="close"' + off + '>취소</button>') +
+    '<button type="button" class="go" data-do="save"' + off + '>' + (ed.busy ? '저장하는 중…' : n ? '저장' : '추가') + '</button></div></div>';
+}
+function openBox(n) {
+  if (ed.busy) return;
+  var c = n && cardOf(n);
+  ed.open = n; ed.ask = ''; ed.v = { to: n || '', day: c && c.payDay ? String(c.payDay) : '', owner: c && c.owner ? c.owner : f.person };
+  drawLists();
+}
+function readBox() { if ($('eName')) ed.v.to = $('eName').value.replace(/\s+/g, ' ').trim(); if ($('eDay')) ed.v.day = $('eDay').value.trim(); }
+function saveBox() {
+  readBox();
+  var n = ed.open, v = ed.v, c = cardOf(n), was = names().indexOf(v.to) >= 0;
+  if (!v.to) { toast('이름을 적어 주세요'); return; }
+  if (v.day && !(/^\d+$/.test(v.day) && Number(v.day) >= 1 && Number(v.day) <= 31)) { toast('결제일은 1에서 31 사이로 적어 주세요'); return; }
+  var p = { kind: ed.kind, op: n ? 'edit' : 'add', name: n || v.to };
+  if (n) p.to = v.to;
+  if (ed.kind === 'method') { p.payDay = v.day; p.owner = v.owner; }
+  if (n && v.to === n && (ed.kind !== 'method' || (v.day === String((c && c.payDay) || '') && (!c || c.owner === v.owner)))) { ed.open = null; drawLists(); return; }   // 바뀐 게 없음
+  if (was && v.to !== n) {
+    if (!n || c) { toast('이미 있는 이름이에요'); return; }
+    ed.ask = 'merge'; drawLists(); return;
+  }
+  sendList(p, n ? '바꿨어요' : '추가했어요');
+}
+/* 서버에 반영하고, 되면 화면의 지난 내역·입력 중인 칸·아직 안 올라간 내역까지 새 이름으로 */
+function sendList(p, msg) {
+  if (!online()) { toast('인터넷이 연결되면 바꿀 수 있어요'); return; }
+  ed.busy = true; drawLists();
+  call('list', p, function (r) {
+    ed.busy = false; ed.open = null; ed.ask = ''; sentSeq++;
+    var inc = p.kind === 'income', k = p.kind === 'method' ? 'card' : 'category';
+    if (p.op === 'edit' && p.to !== p.name) {
+      st.all.items.forEach(function (t) { if (inList(t, p.kind) === p.name) t[k] = p.to; });
+      (st.all.cards || []).forEach(function (c) { if (p.kind === 'method' && c.card === p.name) c.card = p.to; });
+      if (p.kind === 'method') { if (f.card === p.name) f.card = p.to; } else if (f.cat === p.name && (f.kind === '수입') === inc) f.cat = p.to;
+      if (f.first) f.first = f.first.map(function (c) { return p.kind === 'expense' && c === p.name ? p.to : c; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
+      outbox().forEach(function (o) { if (o.p && o.p[k] === p.name && (p.kind === 'method' || (o.p.kind === '수입') === inc)) o.p[k] = p.to; }); saveOutbox(outbox());
+    }
+    if (p.op === 'remove' && !f.edit) { if (p.kind === 'method') { if (f.card === p.name) f.card = ''; } else if (f.cat === p.name) f.cat = ''; }
+    if (r && r.conf) setConf(r.conf);
+    render(); drawLists(); refreshForm(); toast(msg); load();
+    if (p.op === 'add') { var el = null; Array.prototype.forEach.call(document.querySelectorAll('.er'), function (x) { if (x.getAttribute('data-n') === p.name) el = x; }); if (el) el.scrollIntoView({ block: 'center' }); }
+  }, function (e) {
+    ed.busy = false; drawLists();
+    toast(isNetErr(e) ? '연결이 안 돼서 못 바꿨어요' : (e && e.message ? e.message.replace(/^Error:\s*/, '') : '못 바꿨어요')); load();
+  });
+}
+/* 순서는 바로 바꿔 보이고 뒤에서 저장. 연달아 바꾸면 마지막 순서만 다시 보냄 */
+function sendOrder(kind, order) {
+  if (!online()) { toast('인터넷이 연결되면 바꿀 수 있어요'); drawLists(); return; }
+  CONF[LISTS[kind].key] = order; render(); refreshForm();
+  if (ed.sending) { ed.next = [kind, order]; return; }
+  ed.sending = true;
+  var done = function (ok) {
+    ed.sending = false; sentSeq++; var nx = ed.next; ed.next = null;
+    if (nx) { sendOrder(nx[0], nx[1]); return; }
+    toast(ok ? '순서를 바꿨어요' : '순서를 저장하지 못했어요'); load();
+  };
+  call('list', { kind: kind, op: 'order', order: order }, function () { done(true); }, function () { done(false); });
+}
 function closePage() { if (navTop() === 'page') history.back(); else closePageRaw(); }
-function closePageRaw() { hidePage('page'); closeCopy(); Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; }); }
+function closePageRaw() { hidePage('page'); closeCopy(); hideSug(); Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = 'picker'; }); }
 
 function payload() {
   var am = amtValue($('fAmount').value);
@@ -868,7 +1098,7 @@ function save(keepOpen) {
   }
   st.month = p.date.slice(0, 7);
   toast(online() ? '저장했어요' : '폰에 저장했어요 · 연결되면 올라가요');
-  if (keepOpen) { f.copy = false; $('pOrig').style.display = 'none'; refreshForm(); setAmt(''); $('fMerchant').value = ''; $('fMemo').value = ''; $('fAmount').focus(); }
+  if (keepOpen) { hideSug(); f.copy = false; $('pOrig').style.display = 'none'; refreshForm(); setAmt(''); $('fMerchant').value = ''; $('fMemo').value = ''; $('fAmount').focus(); }
   else closePage();
   render();
   write('add', p);
@@ -947,6 +1177,7 @@ document.querySelector('.kind').onclick = function (e) {
 };
 Array.prototype.forEach.call(document.querySelectorAll('[data-pick]'), function (r) {
   r.onclick = function () {
+    hideSug();
     var id = 'pk' + { cat: 'Cat', card: 'Card', person: 'Person' }[r.getAttribute('data-pick')];
     Array.prototype.forEach.call(document.querySelectorAll('.picker'), function (p) { p.className = p.id === id && p.className.indexOf('on') < 0 ? 'picker on' : 'picker'; });
   };
@@ -973,6 +1204,70 @@ $('cpList').onclick = function (e) {
   copyFrom(t, $('fDate').value || today());
 };
 $('pClose').onclick = closePage;
+$('fOpen').onclick = openFind;
+$('fdClose').onclick = closeFind;
+$('fdQ').oninput = function () { st.more = 100; drawFind(); $('fdBody').scrollTop = 0; };
+$('fdQ').onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) this.blur(); };
+$('fdBody').addEventListener('touchmove', function () { if (document.activeElement === $('fdQ')) $('fdQ').blur(); }, { passive: true });   // 결과를 밀면 자판을 내림
+$('fdBody').addEventListener('click', function (e) { if (e.target.closest('#fdMore')) { st.more += 200; drawFind(); } });
+$('fMerchant').addEventListener('input', drawSug);
+$('fMerchant').addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== $('fMerchant')) hideSug(); }, 250); });   // 누른 게 처리된 다음에 접음
+$('sug').addEventListener('mousedown', function (e) { e.preventDefault(); });
+$('sug').onclick = function (e) { var b = e.target.closest('[data-i]'), t = b && f.sg[Number(b.getAttribute('data-i'))]; if (t) useSug(t); };
+$('eClose').onclick = closeLists;
+$('eAdd').onclick = function () { openBox(''); $('eBody').scrollTop = 0; if ($('eName')) $('eName').focus(); };
+$('eKind').onclick = function (e) {
+  var b = e.target.closest('[data-e]'); if (!b || ed.busy) return;
+  ed.kind = b.getAttribute('data-e'); ed.open = null; ed.ask = ''; drawLists(); $('eBody').scrollTop = 0;
+};
+$('eBody').onclick = function (e) {
+  if (ed.busy) return;
+  var own = e.target.closest('[data-own]'), b = e.target.closest('[data-do]'), row = e.target.closest('.en');
+  if (own) { readBox(); ed.v.owner = own.getAttribute('data-own'); drawLists(); return; }
+  if (row) { var n = row.parentNode.getAttribute('data-n'); if (ed.open === n) { ed.open = null; ed.ask = ''; drawLists(); } else openBox(n); return; }
+  if (!b) return;
+  var a = b.getAttribute('data-do');
+  if (a === 'save') saveBox();
+  else if (a === 'close') { ed.open = null; drawLists(); }
+  else if (a === 'back') { ed.ask = ''; drawLists(); }
+  else if (a === 'askdel') { readBox(); ed.ask = 'remove'; drawLists(); }
+  else if (a === 'remove') sendList({ kind: ed.kind, op: 'remove', name: ed.open }, '지웠어요');
+  else if (a === 'merge') sendList({ kind: ed.kind, op: 'edit', name: ed.open, to: ed.v.to, merge: true }, '합쳤어요');
+  else if (a === 'top') { var o = ed.open; ed.open = null; sendOrder(ed.kind, [o].concat(names().filter(function (x) { return x !== o; }))); drawLists(); $('eBody').scrollTop = 0; }
+};
+/* ≡ 를 잡고 끌어서 순서 바꾸기. 잡은 줄은 그대로 두고 이웃 줄을 옮김 (줄을 떼었다 붙이면 손가락을 놓침) */
+(function () {
+  var box = $('eBody'), row = null, y = 0, from = '', timer = 0;
+  function list() { return Array.prototype.map.call(box.querySelectorAll('.er'), function (r) { return r.getAttribute('data-n'); }); }
+  function mid(el) { var r = el.getBoundingClientRect(); return r.top + r.height / 2; }
+  function move() {
+    for (var i = 0; i < 100; i++) {
+      var nx = row.nextElementSibling, pv = row.previousElementSibling;
+      if (nx && y > mid(nx)) box.insertBefore(nx, row);
+      else if (pv && y < mid(pv)) box.insertBefore(pv, row.nextSibling);
+      else return;
+    }
+  }
+  box.addEventListener('pointerdown', function (e) {
+    var h = e.target.closest('.eh'); if (!h || row || ed.busy || (e.button || 0) !== 0) return;
+    e.preventDefault();
+    var n = h.parentNode.getAttribute('data-n');
+    if (ed.open !== null) { ed.open = null; ed.ask = ''; drawLists(); toast('다시 잡고 끌어 주세요'); return; }
+    row = h.parentNode; ed.drag = true; y = e.clientY; from = list().join('\n'); row.classList.add('drag');
+    try { h.setPointerCapture(e.pointerId); } catch (er) {}
+    timer = setInterval(function () {   // 위아래 끝에 대고 있으면 목록이 따라 움직임
+      var r = box.getBoundingClientRect(), v = y < r.top + 60 ? -9 : y > r.bottom - 70 ? 9 : 0;
+      if (v) { box.scrollTop += v; move(); }
+    }, 16);
+  });
+  box.addEventListener('pointermove', function (e) { if (row) { y = e.clientY; move(); } });
+  function end() {
+    if (!row) return;
+    clearInterval(timer); row.classList.remove('drag'); row = null; ed.drag = false;
+    var now = list(); if (now.join('\n') !== from) sendOrder(ed.kind, now);
+  }
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+})();
 $('lClose').onclick = closeList;
 $('pUpdate').onclick = function () {
   var t = f.edit; if (!t) return; var p = payload(), cat = f.cat || t.category;   // 분류를 안 고르고 저장하면 '분류 확인' 그대로
@@ -1046,6 +1341,7 @@ function goTab(t) {
   m.addEventListener('touchcancel', function () { reset(true); }, { passive: true });
 })();
 document.addEventListener('click', function (e) {
+  var le = e.target.closest('[data-lists]'); if (le) { openLists(le.getAttribute('data-lists')); return; }
   var vc = e.target.closest('.vcard'); if (vc) { closeVerse(vc); return; }
   var tx = e.target.closest('.tx'); if (tx) { openEdit(tx.getAttribute('data-id')); return; }
   var cell = e.target.closest('.cell'); if (cell) { st.selDay = cell.getAttribute('data-day'); render(); return; }
@@ -1103,7 +1399,7 @@ if ('serviceWorker' in navigator) {
   var hadSW = !!navigator.serviceWorker.controller, reloading = false, swReg = null;
   var applyUpdate = function () {
     if (reloading) return;
-    if (document.querySelector('#page.on')) { setTimeout(applyUpdate, 1500); return; }
+    if (document.querySelector('#page.on, #lists.on, #find.on')) { setTimeout(applyUpdate, 1500); return; }
     reloading = true; try { sessionStorage.setItem('gb_skip', '1'); } catch (e) {}   // 다시 열 때 구절은 건너뜀
     location.reload();
   };
