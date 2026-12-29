@@ -393,7 +393,7 @@ var SPLASH = (function () {
     <div class="fr" id="rMonths"><label>할부</label><select id="fMonths"></select></div>
     <div class="muted" id="instNote" style="padding:10px 14px;display:none"></div>
     <div class="fr"><label>메모</label><input id="fMemo" placeholder="선택" autocomplete="off"></div>
-    <div class="muted" id="autoNote" style="padding:12px 14px;display:none">카드 알림으로 자동 기록된 내역이라 날짜·금액·자산은 바꿀 수 없어요. 분류·내용·메모는 고칠 수 있어요.</div>
+    <div class="muted" id="autoNote" style="padding:12px 14px;display:none">카드 알림으로 자동입력된 내역이라 날짜·금액·자산은 바꿀 수 없어요. 분류·내용·메모는 고칠 수 있어요.</div>
   </div>
   <div class="actions" id="actNew"><button class="save" id="pSave">저장하기</button><button class="more" id="pMore">계속 입력</button></div>
   <div class="actions" id="actEdit" style="display:none"><button class="del" id="pDel">삭제</button><button class="more" id="pCopy">복사</button><button class="save" id="pUpdate">수정</button></div>
@@ -410,7 +410,7 @@ var SPLASH = (function () {
 <script type="text/x-app">
 performance.mark('app');
 var API = "https://script.google.com/macros/s/AKfycbwWwY2gIQ0xvI993tFclu0SZ4mCnmSaESQ5B5kiIxVehq-bq_vTcJv7-xyFhHOLbwQl/exec";
-var BUILD = 'eeafafb6c5';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
+var BUILD = '3bcf1ad29a';                 // GitHub Pages 판에서 Apps Script 주소가 들어감
 var KEY = /*KEY*/'';
 var CONF = /*CONF*/null;
 var INIT = /*DATA*/null;
@@ -785,7 +785,7 @@ function txRow(t) {
   var sub = [t.card, t.person].concat(t.inst || t.months > 1 ? [(t.from ? Number(t.from.slice(5, 7)) + '/' + Number(t.from.slice(8)) + ' ' : '') + '총 ' + won(t.inst ? t.full : t.amount)] : []).join(' · ') + (t.memo ? ' · ' + t.memo : '');
   var auto = t.type === '승인' || t.type === '취소';
   return '<div class="tx" data-id="' + esc(t.id) + '"><div class="c' + (t.category === UNSORTED ? ' chk' : '') + '">' + esc(t.category) + '</div><div class="mid"><div class="m">' + esc(t.merchant) +
-    (auto ? '<span class="badge">자동</span>' : '') + '</div><div class="s">' + esc(sub) + '</div></div><div class="a num ' + (isInc(t) ? 'inc' : 'exp') + '">' + won(t.amount) + (t.inst ? '<small>할부 ' + t.inst + '</small>' : t.months > 1 && !isInc(t) ? '<small>할부 ' + t.months + '개월</small>' : '') + '</div></div>';
+    (auto ? '<span class="badge">자동입력</span>' : '') + '</div><div class="s">' + esc(sub) + '</div></div><div class="a num ' + (isInc(t) ? 'inc' : 'exp') + '">' + won(t.amount) + (t.inst ? '<small>할부 ' + t.inst + '</small>' : t.months > 1 && !isInc(t) ? '<small>할부 ' + t.months + '개월</small>' : '') + '</div></div>';
 }
 function groupByDay(items) {
   var g = {}, order = [];
@@ -1054,7 +1054,7 @@ function editBox(n) {
   return '<div class="ep"><div class="el"><label>이름</label><input id="eName" maxlength="20" autocomplete="off" placeholder="' + (ed.kind === 'method' ? '예: 우리카드, 비상금 통장' : '예: 반려동물') + '" value="' + esc(v.to) + '"></div>' +
     (ed.kind === 'method' ? '<div class="el"><label>결제일</label><input id="eDay" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="신용카드만 (1~31)" value="' + esc(v.day) + '"></div>' +
       '<div class="el"><label>누구 것</label>' + CONF.people.map(function (p) { return '<button type="button" data-own="' + esc(p) + '"' + (p === v.owner ? ' class="on"' : '') + '>' + esc(p) + '</button>'; }).join('') + '</div>' : '') +
-    (c && c.auto ? '<p>알림으로 자동 기록되는 카드예요. 이름을 바꿔도 계속 기록되고 지난 내역도 같이 바뀌어요.</p>' : n && cnt ? '<p>이름을 바꾸면 지난 내역 ' + fmt(cnt) + '건도 같이 바뀌어요.</p>' : '') +
+    (c && c.auto ? '<p>알림으로 자동입력되는 카드예요. 이름을 바꿔도 계속 입력되고 지난 내역도 같이 바뀌어요.</p>' : n && cnt ? '<p>이름을 바꾸면 지난 내역 ' + fmt(cnt) + '건도 같이 바뀌어요.</p>' : '') +
     '<div class="el">' + (n ? (c && c.auto ? '' : '<button type="button" class="bad" data-do="askdel"' + off + '>지우기</button>') + (names()[0] !== n ? '<button type="button" data-do="top"' + off + '>맨 위로</button>' : '') : '<button type="button" data-do="close"' + off + '>취소</button>') +
     '<button type="button" class="go" data-do="save"' + off + '>' + (ed.busy ? '저장하는 중…' : n ? '저장' : '추가') + '</button></div></div>';
 }
